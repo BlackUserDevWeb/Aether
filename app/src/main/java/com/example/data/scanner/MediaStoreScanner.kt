@@ -2,9 +2,6 @@ package com.example.data.scanner
 
 import android.content.ContentUris
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -12,7 +9,6 @@ import com.example.core.model.ArtworkSource
 import com.example.data.local.db.TrackDao
 import com.example.data.local.db.TrackEntity
 import java.io.File
-import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -153,15 +149,26 @@ class MediaStoreScanner(
                     newlyAdded++
                 }
 
-                var artworkPath = existing?.artworkPath?.takeIf { File(it).exists() }
-                var artworkSource = existing?.artworkSource ?: ArtworkSource.NONE.name
+                val existingValidPath = existing?.artworkPath?.takeIf { File(it).exists() }
+                var artworkPath = existingValidPath
+                var artworkSource = if (existingValidPath != null) {
+                    existing?.artworkSource ?: ArtworkSource.NONE.name
+                } else {
+                    ArtworkSource.NONE.name
+                }
                 val albumArtUri = ContentUris.withAppendedId(
                     Uri.parse("content://media/external/audio/albumart"),
                     albumId
                 ).toString()
 
-                if (artworkPath == null) {
-                    val embeddedFile = extractAndCacheEmbeddedArt(contentUri, albumId, id)
+                if (artworkPath == null && artworkSource != ArtworkSource.CUSTOM.name) {
+                    val embeddedFile = com.example.data.artwork.ArtworkRepository.extractAndCacheEmbeddedArt(
+                        context = context,
+                        artworkCacheDir = artworkCacheDir,
+                        contentUri = contentUri,
+                        albumId = albumId,
+                        trackId = id
+                    )
                     if (embeddedFile != null) {
                         artworkPath = embeddedFile.absolutePath
                         artworkSource = ArtworkSource.EMBEDDED.name
@@ -217,51 +224,5 @@ class MediaStoreScanner(
             newlyAdded = newlyAdded,
             markedUnavailable = missingIds.size
         )
-    }
-
-    private fun extractAndCacheEmbeddedArt(
-        contentUri: Uri,
-        albumId: Long,
-        trackId: Long
-    ): File? {
-        val targetFile = File(artworkCacheDir, "embedded_${albumId}_${trackId}.jpg")
-        if (targetFile.exists() && targetFile.length() > 0L) {
-            return targetFile
-        }
-
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(context, contentUri)
-            val embeddedBytes = retriever.embeddedPicture ?: return null
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(embeddedBytes, 0, embeddedBytes.size, options)
-            if (options.outWidth <= 0 || options.outHeight <= 0) return null
-
-            val sampleSize = calculateInSampleSize(options.outWidth, options.outHeight, 720, 720)
-            val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val bitmap = BitmapFactory.decodeByteArray(embeddedBytes, 0, embeddedBytes.size, decodeOptions)
-                ?: return null
-            FileOutputStream(targetFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
-            }
-            bitmap.recycle()
-            targetFile
-        } catch (_: Exception) {
-            null
-        } finally {
-            runCatching { retriever.release() }
-        }
-    }
-
-    private fun calculateInSampleSize(width: Int, height: Int, reqWidth: Int, reqHeight: Int): Int {
-        var inSampleSize = 1
-        if (height > reqHeight || width > reqWidth) {
-            val halfHeight = height / 2
-            val halfWidth = width / 2
-            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
-                inSampleSize *= 2
-            }
-        }
-        return inSampleSize
     }
 }

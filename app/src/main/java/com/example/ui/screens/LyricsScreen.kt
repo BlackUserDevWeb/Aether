@@ -131,12 +131,12 @@ fun LyricsScreen(
                     .fillMaxSize()
                     .then(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            Modifier.blur(56.dp)
+                            Modifier.blur(64.dp)
                         } else {
                             Modifier
                         }
                     )
-                    .alpha(0.45f)
+                    .alpha(0.36f)
             )
             Box(
                 modifier = Modifier
@@ -144,9 +144,9 @@ fun LyricsScreen(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                playbackState.dynamicColors.dominant.copy(alpha = 0.85f),
-                                ObsidianBlack.copy(alpha = 0.88f),
-                                ObsidianBlack.copy(alpha = 0.96f)
+                                ObsidianBlack.copy(alpha = 0.72f),
+                                playbackState.dynamicColors.dominant.copy(alpha = 0.76f),
+                                ObsidianBlack.copy(alpha = 0.94f)
                             )
                         )
                     )
@@ -408,31 +408,28 @@ fun LyricsScreen(
                                     val isSelectedForQuote = index in selectedLineIndices
                                     val textColor by animateColorAsState(
                                         targetValue = when {
-                                            quoteSelectionMode && isSelectedForQuote -> palette.primaryAccent
+                                            quoteSelectionMode && isSelectedForQuote -> OffWhiteText
                                             isActive -> OffWhiteText
-                                            index < activeIndex -> OffWhiteText.copy(alpha = 0.36f)
-                                            else -> OffWhiteText.copy(alpha = 0.48f)
+                                            index < activeIndex -> OffWhiteText.copy(alpha = 0.56f)
+                                            else -> OffWhiteText.copy(alpha = 0.64f)
                                         },
                                         animationSpec = tween(260),
                                         label = "lyric_color"
                                     )
 
-                                    Text(
-                                        text = line.text,
-                                        style = MaterialTheme.typography.headlineSmall.copy(
-                                            fontSize = if (isActive) 24.sp else 20.sp,
-                                            lineHeight = if (isActive) 32.sp else 28.sp,
-                                            fontWeight = if (isActive || isSelectedForQuote) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        color = textColor,
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = when {
+                                            quoteSelectionMode && isSelectedForQuote -> palette.primaryAccent.copy(alpha = 0.24f)
+                                            isActive -> Color.White.copy(alpha = 0.08f)
+                                            else -> Color.Transparent
+                                        },
+                                        border = if (quoteSelectionMode && isSelectedForQuote) {
+                                            androidx.compose.foundation.BorderStroke(1.dp, palette.primaryAccent)
+                                        } else null,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (quoteSelectionMode && isSelectedForQuote) {
-                                                    palette.primaryAccent.copy(alpha = 0.14f)
-                                                } else Color.Transparent
-                                            )
+                                            .clip(RoundedCornerShape(16.dp))
                                             .clickable {
                                                 if (quoteSelectionMode) {
                                                     if (index in selectedLineIndices) {
@@ -444,8 +441,18 @@ fun LyricsScreen(
                                                     onSeekTo((line.timestampMs - content.offsetMs).coerceAtLeast(0L))
                                                 }
                                             }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                                    ) {
+                                        Text(
+                                            text = line.text,
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontSize = if (isActive) 24.sp else 20.sp,
+                                                lineHeight = if (isActive) 32.sp else 28.sp,
+                                                fontWeight = if (isActive || isSelectedForQuote) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = textColor,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
 
                                 item {
@@ -462,53 +469,66 @@ fun LyricsScreen(
                             val plainLines = remember(content.plainText) {
                                 content.plainText.lines().filter { it.isNotBlank() }
                             }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(vertical = 18.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            LiquidGlassSurface(
+                                glassIntensity = glassIntensity,
+                                overrideAlpha = 0.88f,
+                                shape = RoundedCornerShape(22.dp),
+                                modifier = Modifier.fillMaxSize()
                             ) {
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.08f),
-                                    shape = RoundedCornerShape(12.dp)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Text(
-                                        text = "Paroles statiques (non synchronisées) • ${content.provider}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = SoftGrayText,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                                plainLines.forEachIndexed { index, lineText ->
-                                    val isSelected = index in selectedLineIndices
-                                    Text(
-                                        text = lineText,
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            lineHeight = 28.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        color = if (isSelected) palette.primaryAccent else OffWhiteText.copy(alpha = 0.90f),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable(enabled = quoteSelectionMode && content.redistributionAllowed) {
-                                                if (index in selectedLineIndices) {
-                                                    selectedLineIndices.remove(index)
-                                                } else if (selectedLineIndices.size < 4) {
-                                                    selectedLineIndices.add(index)
+                                    Surface(
+                                        color = Color.White.copy(alpha = 0.10f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text(
+                                            text = "Paroles statiques (non synchronisées) • ${content.provider}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = OffWhiteText.copy(alpha = 0.85f),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                    plainLines.forEachIndexed { index, lineText ->
+                                        val isSelected = index in selectedLineIndices
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (isSelected) palette.primaryAccent.copy(alpha = 0.24f) else Color.Transparent,
+                                            border = if (isSelected) androidx.compose.foundation.BorderStroke(1.dp, palette.primaryAccent) else null,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .clickable(enabled = quoteSelectionMode && content.redistributionAllowed) {
+                                                    if (index in selectedLineIndices) {
+                                                        selectedLineIndices.remove(index)
+                                                    } else if (selectedLineIndices.size < 4) {
+                                                        selectedLineIndices.add(index)
+                                                    }
                                                 }
-                                            }
-                                            .padding(vertical = 2.dp)
-                                    )
-                                }
-                                if (content.attribution.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = content.attribution,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = SoftGrayText
-                                    )
+                                        ) {
+                                            Text(
+                                                text = lineText,
+                                                style = MaterialTheme.typography.titleLarge.copy(
+                                                    lineHeight = 28.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (isSelected) OffWhiteText else OffWhiteText.copy(alpha = 0.94f),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                    if (content.attribution.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = content.attribution,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = SoftGrayText
+                                        )
+                                    }
                                 }
                             }
                         }

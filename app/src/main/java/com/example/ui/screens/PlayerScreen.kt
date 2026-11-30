@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -45,6 +47,8 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +84,7 @@ import com.example.ui.components.AetherArtworkImage
 import com.example.ui.components.AmbientBackdrop
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.formatDuration
+import com.example.ui.theme.AnthraciteElevated
 import com.example.ui.theme.AnthraciteSurface
 import com.example.ui.theme.LocalAetherPalette
 import com.example.ui.theme.ObsidianBlack
@@ -100,7 +106,7 @@ fun PlayerScreen(
     onToggleFavorite: (Track) -> Unit,
     onOpenLyrics: () -> Unit,
     onOpenShare: () -> Unit,
-    onFetchArtwork: (Track) -> Unit,
+    onEditArtwork: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
     onJumpToQueueIndex: (Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
@@ -111,6 +117,7 @@ fun PlayerScreen(
     val track = playbackState.currentTrack
     val palette = LocalAetherPalette.current
     var showQueueSheet by remember { mutableStateOf(false) }
+    var topMenuExpanded by remember { mutableStateOf(false) }
 
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -126,7 +133,9 @@ fun PlayerScreen(
         AmbientBackdrop(
             dominantColor = playbackState.dynamicColors.dominant,
             accentColor = playbackState.dynamicColors.accent,
-            secondaryColor = playbackState.dynamicColors.secondary
+            secondaryColor = playbackState.dynamicColors.secondary,
+            artworkPath = track?.artworkPath,
+            artworkBlurAlpha = 0.34f
         )
 
         if (track == null) {
@@ -159,9 +168,23 @@ fun PlayerScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Bar
+            // Top Bar with swipe-down collapse
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        var totalDrag = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                totalDrag += dragAmount
+                                if (totalDrag > 90f) {
+                                    onCollapse()
+                                    totalDrag = 0f
+                                }
+                            }
+                        )
+                    },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -194,15 +217,46 @@ fun PlayerScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = { onAddToPlaylist(track) },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                        contentDescription = "Ajouter à une playlist",
-                        tint = OffWhiteText
-                    )
+                Box {
+                    IconButton(
+                        onClick = { topMenuExpanded = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("player_more_menu_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "Options du morceau",
+                            tint = OffWhiteText
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = topMenuExpanded,
+                        onDismissRequest = { topMenuExpanded = false },
+                        modifier = Modifier.background(AnthraciteElevated)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Modifier la pochette", color = OffWhiteText) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Image, contentDescription = null, tint = palette.primaryAccent)
+                            },
+                            onClick = {
+                                topMenuExpanded = false
+                                onEditArtwork(track)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Ajouter à une playlist", color = OffWhiteText) },
+                            leadingIcon = {
+                                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null, tint = SoftGrayText)
+                            },
+                            onClick = {
+                                topMenuExpanded = false
+                                onAddToPlaylist(track)
+                            }
+                        )
+                    }
                 }
             }
 
@@ -227,7 +281,7 @@ fun PlayerScreen(
                         contentDescription = track.album,
                         cornerRadius = 26.dp,
                         modifier = Modifier
-                            .fillMaxWidth(0.92f)
+                            .fillMaxWidth(0.90f)
                             .aspectRatio(1f)
                             .shadow(
                                 elevation = 24.dp,
@@ -235,6 +289,7 @@ fun PlayerScreen(
                                 ambientColor = palette.primaryAccent.copy(alpha = 0.25f),
                                 spotColor = palette.primaryAccent.copy(alpha = 0.25f)
                             )
+                            .clickable { onEditArtwork(track) }
                     )
                 }
             }
@@ -407,7 +462,7 @@ fun PlayerScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Utility Pill Bar: Paroles, File d'attente, Pochette, Partager
+                // Utility Pill Bar: Paroles, File d'attente, Partager
                 LiquidGlassSurface(
                     glassIntensity = glassIntensity,
                     shape = RoundedCornerShape(22.dp),
@@ -416,7 +471,7 @@ fun PlayerScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -431,12 +486,6 @@ fun PlayerScreen(
                             label = "File",
                             onClick = { showQueueSheet = true },
                             testTag = "player_queue_button"
-                        )
-                        PlayerUtilityAction(
-                            icon = Icons.Rounded.Album,
-                            label = "Pochette",
-                            onClick = { onFetchArtwork(track) },
-                            testTag = "player_artwork_lookup_button"
                         )
                         PlayerUtilityAction(
                             icon = Icons.Rounded.Share,
@@ -534,12 +583,12 @@ private fun PlayerUtilityAction(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .minimumInteractiveComponentSize()
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = OffWhiteText, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = label, tint = OffWhiteText, modifier = Modifier.size(21.dp))
         Spacer(modifier = Modifier.height(3.dp))
         Text(label, style = MaterialTheme.typography.labelSmall, color = SoftGrayText)
     }

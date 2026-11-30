@@ -3,8 +3,11 @@ package com.example.core.model
 import androidx.compose.ui.graphics.Color
 
 enum class ArtworkSource {
+    CUSTOM,
     EMBEDDED,
     COVER_ART_ARCHIVE,
+    ITUNES,
+    DEEZER,
     NONE
 }
 

@@ -53,6 +53,20 @@ data class MusicBrainzArtistCredit(
     val name: String? = null
 )
 
+@Serializable
+data class MusicBrainzRecordingSearchResponse(
+    val recordings: List<MusicBrainzRecording> = emptyList()
+)
+
+@Serializable
+data class MusicBrainzRecording(
+    val id: String,
+    val title: String? = null,
+    val score: Int? = null,
+    @SerialName("artist-credit") val artistCredit: List<MusicBrainzArtistCredit> = emptyList(),
+    val releases: List<MusicBrainzRelease> = emptyList()
+)
+
 interface MusicBrainzApi {
     @GET("ws/2/release")
     suspend fun searchReleases(
@@ -60,6 +74,13 @@ interface MusicBrainzApi {
         @Query("fmt") format: String = "json",
         @Query("limit") limit: Int = 5
     ): Response<MusicBrainzSearchResponse>
+
+    @GET("ws/2/recording")
+    suspend fun searchRecordings(
+        @Query("query") query: String,
+        @Query("fmt") format: String = "json",
+        @Query("limit") limit: Int = 5
+    ): Response<MusicBrainzRecordingSearchResponse>
 }
 
 @Serializable
@@ -88,6 +109,76 @@ interface CoverArtArchiveApi {
     suspend fun getReleaseArtwork(
         @Path("mbid") mbid: String
     ): Response<CoverArtArchiveResponse>
+}
+
+@Serializable
+data class ITunesSearchResponse(
+    val resultCount: Int = 0,
+    val results: List<ITunesResult> = emptyList()
+)
+
+@Serializable
+data class ITunesResult(
+    val artistName: String? = null,
+    val collectionName: String? = null,
+    val trackName: String? = null,
+    val artworkUrl100: String? = null,
+    val artworkUrl60: String? = null
+)
+
+interface ITunesSearchApi {
+    @GET("search")
+    suspend fun searchArtwork(
+        @Query("term") term: String,
+        @Query("media") media: String = "music",
+        @Query("entity") entity: String = "album",
+        @Query("limit") limit: Int = 8
+    ): Response<ITunesSearchResponse>
+}
+
+@Serializable
+data class DeezerAlbumSearchResponse(
+    val data: List<DeezerAlbumItem> = emptyList()
+)
+
+@Serializable
+data class DeezerAlbumItem(
+    val title: String? = null,
+    @SerialName("cover_big") val coverBig: String? = null,
+    @SerialName("cover_xl") val coverXl: String? = null,
+    @SerialName("cover_medium") val coverMedium: String? = null,
+    val artist: DeezerArtistItem? = null
+)
+
+@Serializable
+data class DeezerTrackSearchResponse(
+    val data: List<DeezerTrackItem> = emptyList()
+)
+
+@Serializable
+data class DeezerTrackItem(
+    val title: String? = null,
+    val artist: DeezerArtistItem? = null,
+    val album: DeezerAlbumItem? = null
+)
+
+@Serializable
+data class DeezerArtistItem(
+    val name: String? = null
+)
+
+interface DeezerSearchApi {
+    @GET("search/album")
+    suspend fun searchAlbums(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 8
+    ): Response<DeezerAlbumSearchResponse>
+
+    @GET("search/track")
+    suspend fun searchTracks(
+        @Query("q") query: String,
+        @Query("limit") limit: Int = 8
+    ): Response<DeezerTrackSearchResponse>
 }
 
 @Serializable

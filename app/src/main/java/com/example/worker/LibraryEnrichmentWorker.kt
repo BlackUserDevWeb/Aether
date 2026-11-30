@@ -27,8 +27,8 @@ class LibraryEnrichmentWorker(
         }
 
         val missingTracks = container.database.trackDao().getTracksMissingArtwork()
-            .distinctBy { it.albumId }
-            .take(15)
+            .distinctBy { if (it.albumId > 0L && !it.album.equals("Album inconnu", true)) "album_${it.albumId}" else "track_${it.id}" }
+            .take(25)
 
         for (entity in missingTracks) {
             container.artworkRepository.fetchMissingArtworkIfNeeded(entity.toDomain())
@@ -70,7 +70,11 @@ class LibraryEnrichmentWorker(
                 .setConstraints(constraints)
                 .build()
 
-            WorkManager.getInstance(context).enqueue(request)
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                ONETIME_WORK_NAME,
+                androidx.work.ExistingWorkPolicy.KEEP,
+                request
+            )
         }
     }
 }

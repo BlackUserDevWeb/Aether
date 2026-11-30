@@ -56,6 +56,14 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
         initialValue = UserPreferences()
     )
 
+    val hasCompletedOnboarding: StateFlow<Boolean?> = prefsRepo.preferencesFlow
+        .map<UserPreferences, Boolean?> { it.hasCompletedOnboarding }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null
+        )
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
@@ -146,9 +154,12 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
 
     val providerStatuses: List<Pair<String, Boolean>> = lyricsRepo.getProviderStatuses()
 
+    private val attemptedAutoArtworkKeys = mutableSetOf<String>()
+
     init {
         refreshCacheMetrics()
         observeCurrentTrackForEnrichment()
+        observeMissingArtworkInLibrary()
     }
 
     private fun observeCurrentTrackForEnrichment() {
@@ -160,7 +171,10 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
                     if (track != null) {
                         loadLyricsForTrack(track, forceRefresh = false)
                         val prefs = prefsRepo.getSnapshot()
-                        if (prefs.autoFetchArtwork && track.artworkPath.isNullOrBlank()) {
+                        if (prefs.autoFetchArtwork &&
+                            track.artworkPath.isNullOrBlank() &&
+                            track.artworkSource != com.example.core.model.ArtworkSource.CUSTOM
+                        ) {
                             val res = artworkRepo.fetchMissingArtworkIfNeeded(track)
                             if (res is ArtworkLookupResult.Success) {
                                 playbackController.refreshDynamicColors()
@@ -169,6 +183,52 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     } else {
                         _lyricsState.value = LyricsSyncState.Idle
+                    }
+                }
+        }
+    }
+
+    private fun observeMissingArtworkInLibrary() {
+        viewModelScope.launch {
+            combine(
+                libraryRepo.allTracks,
+                preferences.map { it.autoFetchArtwork }.distinctUntilChanged()
+            ) { tracks, autoFetch -> tracks to autoFetch }
+                .collect { (tracks, autoFetch) ->
+                    if (!autoFetch) return@collect
+                    val missing = tracks
+                        .filter { track ->
+                            track.artworkPath.isNullOrBlank() &&
+                                track.artworkSource != com.example.core.model.ArtworkSource.CUSTOM &&
+                                track.artworkSource != com.example.core.model.ArtworkSource.EMBEDDED
+                        }
+                        .distinctBy { track ->
+                            if (track.albumId > 0L && !track.album.equals("Album inconnu", ignoreCase = true)) {
+                                "album_${track.albumId}"
+                            } else {
+                                "track_${track.id}"
+                            }
+                        }
+                        .filter { track ->
+                            val key = if (track.albumId > 0L && !track.album.equals("Album inconnu", ignoreCase = true)) {
+                                "album_${track.albumId}"
+                            } else {
+                                "track_${track.id}"
+                            }
+                            attemptedAutoArtworkKeys.add(key)
+                        }
+                        .take(16)
+
+                    for (track in missing) {
+                        val res = artworkRepo.fetchMissingArtworkIfNeeded(track)
+                        if (res is ArtworkLookupResult.Success) {
+                            if (playbackState.value.currentTrack?.albumId == track.albumId ||
+                                playbackState.value.currentTrack?.id == track.id
+                            ) {
+                                playbackController.refreshDynamicColors()
+                            }
+                            refreshCacheMetrics()
+                        }
                     }
                 }
         }
@@ -198,28 +258,45 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun refreshTrackArtwork(track: Track) {
+    fun completeOnboarding() {
         viewModelScope.launch {
-            _statusMessage.value = "Recherche de pochette pour ${track.title}..."
-            when (val res = artworkRepo.fetchMissingArtworkIfNeeded(track, forceRefresh = true)) {
-                is ArtworkLookupResult.Success -> {
-                    _statusMessage.value = "Pochette mise à jour via Cover Art Archive"
-                    playbackController.refreshDynamicColors()
+            prefsRepo.setOnboardingCompleted(true)
+        }
+    }
+
+    fun applyCustomArtwork(track: Track, imageUri: Uri) {
+        viewModelScope.launch {
+            artworkRepo.saveCustomArtwork(track.id, imageUri)
+                .onSuccess {
+                    if (playbackState.value.currentTrack?.id == track.id) {
+                        playbackController.refreshDynamicColors()
+                    }
                     refreshCacheMetrics()
+                    _statusMessage.value = "Pochette personnalisée appliquée"
                 }
-                ArtworkLookupResult.AlreadyPresent -> {
-                    _statusMessage.value = "Pochette intégrée déjà présente"
+                .onFailure { err ->
+                    _statusMessage.value = "Impossible d'appliquer l'image : ${err.message ?: "erreur"}"
                 }
-                ArtworkLookupResult.AmbiguousMatch -> {
-                    _statusMessage.value = "Résultat ambigu — pochette conservée"
+        }
+    }
+
+    fun removeCustomArtwork(track: Track) {
+        viewModelScope.launch {
+            artworkRepo.removeCustomArtwork(track.id)
+                .onSuccess { restoredSource ->
+                    if (playbackState.value.currentTrack?.id == track.id) {
+                        playbackController.refreshDynamicColors()
+                    }
+                    refreshCacheMetrics()
+                    _statusMessage.value = if (restoredSource == com.example.core.model.ArtworkSource.EMBEDDED) {
+                        "Pochette personnalisée supprimée (pochette d'origine restaurée)"
+                    } else {
+                        "Pochette personnalisée supprimée"
+                    }
                 }
-                ArtworkLookupResult.NotFound -> {
-                    _statusMessage.value = "Aucune pochette trouvée sur MusicBrainz"
+                .onFailure { err ->
+                    _statusMessage.value = "Impossible de supprimer la pochette : ${err.message ?: "erreur"}"
                 }
-                is ArtworkLookupResult.NetworkError -> {
-                    _statusMessage.value = "Réseau indisponible : ${res.message}"
-                }
-            }
         }
     }
 

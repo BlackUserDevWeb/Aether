@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
@@ -95,7 +94,7 @@ fun HomeScreen(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
-    onFetchArtwork: (Track) -> Unit,
+    onEditArtwork: (Track) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
     onOpenStats: () -> Unit,
@@ -152,8 +151,8 @@ fun HomeScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Aether",
-                            style = MaterialTheme.typography.displaySmall,
+                            text = "Votre espace",
+                            style = MaterialTheme.typography.headlineMedium,
                             color = OffWhiteText
                         )
                         Text(
@@ -162,17 +161,10 @@ fun HomeScreen(
                             color = SoftGrayText
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(
-                            onClick = onOpenStats,
-                            modifier = Modifier.testTag("home_stats_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.BarChart,
-                                contentDescription = "Statistiques d'écoute",
-                                tint = OffWhiteText
-                            )
-                        }
+                    LiquidGlassSurface(
+                        glassIntensity = glassIntensity,
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
                         IconButton(
                             onClick = onScanLibrary,
                             enabled = !isScanning,
@@ -314,7 +306,7 @@ fun HomeScreen(
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onAddToPlaylist = { onAddToPlaylistClick(track) },
-                                onFetchArtwork = { onFetchArtwork(track) }
+                                onEditArtwork = { onEditArtwork(track) }
                             )
                         }
                     }
@@ -547,7 +539,7 @@ fun HomeScreen(
                             onPlayNext = { onPlayNext(track) },
                             onAddToQueue = { onAddToQueue(track) },
                             onAddToPlaylist = { onAddToPlaylistClick(track) },
-                            onFetchArtwork = { onFetchArtwork(track) }
+                            onEditArtwork = { onEditArtwork(track) }
                         )
                     }
                 } else if (allTracks.isEmpty() && hasAudioPermission) {
@@ -604,7 +596,7 @@ fun HomeScreen(
                             onPlayNext = { onPlayNext(track) },
                             onAddToQueue = { onAddToQueue(track) },
                             onAddToPlaylist = { onAddToPlaylistClick(track) },
-                            onFetchArtwork = { onFetchArtwork(track) }
+                            onEditArtwork = { onEditArtwork(track) }
                         )
                     }
                 }

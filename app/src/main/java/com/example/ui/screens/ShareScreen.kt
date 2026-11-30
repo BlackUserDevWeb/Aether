@@ -2,18 +2,19 @@ package com.example.ui.screens
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,16 +26,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,10 +51,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.model.ExtractedColors
 import com.example.core.model.Track
@@ -58,7 +64,9 @@ import com.example.data.lyrics.LyricsSyncState
 import com.example.data.preferences.GlassIntensity
 import com.example.share.ShareCardFormat
 import com.example.share.ShareCardGenerator
+import com.example.ui.components.AmbientBackdrop
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.theme.AnthraciteSurface
 import com.example.ui.theme.LocalAetherPalette
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.OffWhiteText
@@ -132,17 +140,22 @@ fun ShareScreen(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.TopCenter
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        AmbientBackdrop(
+            dominantColor = colors.dominant,
+            accentColor = palette.primaryAccent,
+            secondaryColor = colors.secondary,
+            artworkPath = track?.artworkPath,
+            artworkBlurAlpha = 0.28f
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .widthIn(max = 620.dp)
+                .align(Alignment.TopCenter)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -164,7 +177,13 @@ fun ShareScreen(
                     FilterChip(
                         selected = format == itemFormat,
                         onClick = { format = itemFormat },
-                        label = { Text(itemFormat.label) }
+                        label = { Text(itemFormat.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = palette.primaryAccent.copy(alpha = 0.24f),
+                            selectedLabelColor = OffWhiteText,
+                            containerColor = AnthraciteSurface.copy(alpha = 0.85f),
+                            labelColor = SoftGrayText
+                        )
                     )
                 }
             }
@@ -248,45 +267,118 @@ fun ShareScreen(
                 }
             }
 
-            // Quote Picker (License-aware)
+            // High-Contrast Glass Quote Picker (License-aware)
             if (lyricsContent != null && !redistributionAllowed) {
-                LiquidGlassSurface(glassIntensity = glassIntensity, modifier = Modifier.fillMaxWidth()) {
+                LiquidGlassSurface(
+                    glassIntensity = glassIntensity,
+                    overrideAlpha = 0.90f,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Text(
                         text = "La licence du fournisseur (${lyricsContent.provider}) n'autorise pas l'exportation graphique des paroles. Le visuel partage uniquement le titre et la pochette.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = SoftGrayText,
-                        modifier = Modifier.padding(14.dp)
+                        color = OffWhiteText.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(16.dp)
                     )
                 }
             } else if (availableLines.isNotEmpty()) {
-                LiquidGlassSurface(glassIntensity = glassIntensity, modifier = Modifier.fillMaxWidth()) {
+                LiquidGlassSurface(
+                    glassIntensity = glassIntensity,
+                    overrideAlpha = 0.90f,
+                    highlighted = selectedIndices.isNotEmpty(),
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Extraire une citation (max 4 lignes)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = OffWhiteText
-                        )
-                        availableLines.take(24).forEachIndexed { idx, lineText ->
-                            val isSelected = idx in selectedIndices
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = lineText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (isSelected) palette.primaryAccent else SoftGrayText,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        if (idx in selectedIndices) {
-                                            selectedIndices.remove(idx)
-                                        } else if (selectedIndices.size < 4) {
-                                            selectedIndices.add(idx)
+                                text = "Extraire une citation",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = OffWhiteText
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.primaryAccent.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "${selectedIndices.size}/4 ligne(s)",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = OffWhiteText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            availableLines.take(100).forEachIndexed { idx, lineText ->
+                                val isSelected = idx in selectedIndices
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSelected) {
+                                        palette.primaryAccent.copy(alpha = 0.24f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.05f)
+                                    },
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (isSelected) {
+                                            palette.primaryAccent
+                                        } else {
+                                            Color.White.copy(alpha = 0.08f)
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            if (idx in selectedIndices) {
+                                                selectedIndices.remove(idx)
+                                            } else if (selectedIndices.size < 4) {
+                                                selectedIndices.add(idx)
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = lineText,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                            ),
+                                            color = OffWhiteText,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (isSelected) {
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Icon(
+                                                imageVector = Icons.Rounded.CheckCircle,
+                                                contentDescription = "Sélectionnée",
+                                                tint = palette.primaryAccent,
+                                                modifier = Modifier.size(18.dp)
+                                            )
                                         }
                                     }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
+                                }
+                            }
                         }
                     }
                 }

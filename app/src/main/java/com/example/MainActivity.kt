@@ -4,33 +4,36 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -43,9 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,15 +57,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -77,18 +78,20 @@ import com.example.data.preferences.GlassIntensity
 import com.example.player.PlaybackUiState
 import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.AetherArtworkImage
+import com.example.ui.components.AetherTopNavigationHeader
 import com.example.ui.components.AmbientBackdrop
+import com.example.ui.components.CoverArtEditorSheet
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryDrillDown
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.LyricsScreen
+import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.PlayerScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.ShareScreen
 import com.example.ui.screens.StatsScreen
 import com.example.ui.theme.AetherTheme
-import com.example.ui.theme.AnthraciteSurface
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GlacierBlue
 import com.example.ui.theme.LocalAetherPalette
@@ -97,6 +100,7 @@ import com.example.ui.theme.OffWhiteText
 import com.example.ui.theme.SoftGrayText
 import com.example.ui.theme.SubtleViolet
 import com.example.ui.viewmodel.AetherViewModel
+import kotlinx.coroutines.launch
 
 enum class MainTab(val label: String, val icon: ImageVector) {
     HOME("Accueil", Icons.Rounded.Home),
@@ -126,6 +130,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AetherRootApp(viewModel: AetherViewModel) {
     val context = LocalContext.current
+    val onboardingDone by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val allTracks by viewModel.allTracks.collectAsStateWithLifecycle()
@@ -184,15 +189,16 @@ fun AetherRootApp(viewModel: AetherViewModel) {
         permissionLauncher.launch(perms)
     }
 
-    LaunchedEffect(Unit) {
-        if (hasAudioPermission) {
-            viewModel.scanLibrary()
-        } else {
-            requestPermissions()
+    LaunchedEffect(onboardingDone) {
+        if (onboardingDone == true) {
+            if (hasAudioPermission) {
+                viewModel.scanLibrary()
+            } else {
+                requestPermissions()
+            }
         }
     }
 
-    // Dynamic Theme Accent Resolution
     val primaryAccent = when (preferences.accentPreset) {
         AccentPreset.DYNAMIC_COVER -> playbackState.dynamicColors.accent
         AccentPreset.ELECTRIC_CYAN -> ElectricCyan
@@ -205,9 +211,10 @@ fun AetherRootApp(viewModel: AetherViewModel) {
     var libraryDrillDown by remember { mutableStateOf<LibraryDrillDown>(LibraryDrillDown.None) }
     var overlay by remember { mutableStateOf<OverlayDestination>(OverlayDestination.None) }
     var trackForPlaylistDialog by remember { mutableStateOf<Track?>(null) }
+    var trackForArtworkEditor by remember { mutableStateOf<Track?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    val uiScope = rememberCoroutineScope()
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
         if (!msg.isNullOrBlank()) {
@@ -221,277 +228,314 @@ fun AetherRootApp(viewModel: AetherViewModel) {
         secondaryAccent = GlacierBlue,
         tertiaryAccent = SubtleViolet
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isExpandedWidth = maxWidth >= 700.dp
-
-            Scaffold(
-                containerColor = ObsidianBlack,
-                snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier.navigationBarsPadding()
-                    )
-                }
-            ) { innerPadding ->
+        when (onboardingDone) {
+            null -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding())
-                ) {
-                    AmbientBackdrop(
-                        dominantColor = playbackState.dynamicColors.dominant,
-                        accentColor = primaryAccent,
-                        secondaryColor = playbackState.dynamicColors.secondary
-                    )
+                        .background(ObsidianBlack)
+                )
+            }
 
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        if (isExpandedWidth) {
-                            NavigationRail(
-                                containerColor = AnthraciteSurface.copy(alpha = 0.72f),
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .statusBarsPadding()
-                                    .navigationBarsPadding()
+            false -> {
+                OnboardingScreen(
+                    onFinishOnboarding = viewModel::completeOnboarding
+                )
+            }
+
+            true -> {
+                BackHandler(
+                    enabled = selectedTab != MainTab.HOME &&
+                        overlay == OverlayDestination.None &&
+                        libraryDrillDown == LibraryDrillDown.None
+                ) {
+                    selectedTab = MainTab.HOME
+                }
+
+                Scaffold(
+                    containerColor = ObsidianBlack,
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = innerPadding.calculateTopPadding())
+                    ) {
+                        AmbientBackdrop(
+                            dominantColor = playbackState.dynamicColors.dominant,
+                            accentColor = primaryAccent,
+                            secondaryColor = playbackState.dynamicColors.secondary,
+                            artworkPath = playbackState.currentTrack?.artworkPath,
+                            artworkBlurAlpha = 0.22f
+                        )
+
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            val showTopHeader = !(selectedTab == MainTab.LIBRARY && libraryDrillDown != LibraryDrillDown.None)
+                            AnimatedVisibility(
+                                visible = showTopHeader,
+                                enter = fadeIn(tween(180)),
+                                exit = fadeOut(tween(150))
                             ) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                MainTab.entries.forEach { tab ->
-                                    NavigationRailItem(
-                                        selected = selectedTab == tab,
-                                        onClick = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AetherTopNavigationHeader(
+                                        selectedTab = selectedTab,
+                                        isStatsOpen = overlay is OverlayDestination.Stats,
+                                        glassIntensity = preferences.glassIntensity,
+                                        onSelectTab = { tab ->
                                             selectedTab = tab
                                             overlay = OverlayDestination.None
                                         },
-                                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                        label = { Text(tab.label) },
-                                        colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = primaryAccent,
-                                            selectedTextColor = primaryAccent,
-                                            indicatorColor = primaryAccent.copy(alpha = 0.16f),
-                                            unselectedIconColor = SoftGrayText,
-                                            unselectedTextColor = SoftGrayText
-                                        )
+                                        onOpenStats = { overlay = OverlayDestination.Stats },
+                                        modifier = Modifier.widthIn(max = 760.dp)
                                     )
                                 }
                             }
-                        }
 
-                        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                            val bottomContentPadding = when {
-                                isExpandedWidth && playbackState.currentTrack != null -> 96.dp
-                                isExpandedWidth -> 24.dp
-                                playbackState.currentTrack != null -> 168.dp
-                                else -> 104.dp
-                            }
-
-                            when (selectedTab) {
-                                MainTab.HOME -> HomeScreen(
-                                    hasAudioPermission = hasAudioPermission,
-                                    onRequestAudioPermission = requestPermissions,
-                                    allTracks = allTracks,
-                                    recentlyPlayed = recentlyPlayed,
-                                    mostPlayed = mostPlayed,
-                                    playlists = playlists,
-                                    albums = albums,
-                                    artists = artists,
-                                    searchQuery = searchQuery,
-                                    isScanning = isScanning,
-                                    currentTrackId = playbackState.currentTrack?.id,
-                                    isPlaying = playbackState.isPlaying,
-                                    glassIntensity = preferences.glassIntensity,
-                                    onSearchQueryChange = viewModel::updateSearchQuery,
-                                    onScanLibrary = viewModel::scanLibrary,
-                                    onPlayTracks = { list, idx ->
-                                        viewModel.playbackController.playTracks(list, idx)
-                                    },
-                                    onToggleFavorite = viewModel::toggleFavorite,
-                                    onPlayNext = viewModel.playbackController::playNext,
-                                    onAddToQueue = viewModel.playbackController::addToQueue,
-                                    onAddToPlaylistClick = { trackForPlaylistDialog = it },
-                                    onFetchArtwork = viewModel::refreshTrackArtwork,
-                                    onCreatePlaylist = viewModel::createPlaylist,
-                                    onOpenPlaylist = { playlist ->
-                                        librarySubTab = 3
-                                        libraryDrillDown = LibraryDrillDown.PlaylistDetail(playlist)
-                                        selectedTab = MainTab.LIBRARY
-                                    },
-                                    onOpenStats = { overlay = OverlayDestination.Stats },
-                                    onOpenLibraryTab = { idx ->
-                                        librarySubTab = idx
-                                        libraryDrillDown = LibraryDrillDown.None
-                                        selectedTab = MainTab.LIBRARY
-                                    },
-                                    bottomPadding = bottomContentPadding
-                                )
-
-                                MainTab.LIBRARY -> LibraryScreen(
-                                    selectedTab = librarySubTab,
-                                    onSelectTab = { librarySubTab = it },
-                                    drillDown = libraryDrillDown,
-                                    onDrillDownChange = { libraryDrillDown = it },
-                                    allTracks = allTracks,
-                                    favorites = favorites,
-                                    albums = albums,
-                                    artists = artists,
-                                    playlists = playlists,
-                                    folders = folders,
-                                    sortOption = sortOption,
-                                    isScanning = isScanning,
-                                    currentTrackId = playbackState.currentTrack?.id,
-                                    isPlaying = playbackState.isPlaying,
-                                    glassIntensity = preferences.glassIntensity,
-                                    observePlaylistTracks = viewModel::observePlaylistTracks,
-                                    onSortOptionChange = viewModel::updateSortOption,
-                                    onScanLibrary = viewModel::scanLibrary,
-                                    onPlayTracks = { list, idx ->
-                                        viewModel.playbackController.playTracks(list, idx)
-                                    },
-                                    onToggleFavorite = viewModel::toggleFavorite,
-                                    onPlayNext = viewModel.playbackController::playNext,
-                                    onAddToQueue = viewModel.playbackController::addToQueue,
-                                    onAddToPlaylistClick = { trackForPlaylistDialog = it },
-                                    onFetchArtwork = viewModel::refreshTrackArtwork,
-                                    onCreatePlaylist = viewModel::createPlaylist,
-                                    onDeletePlaylist = viewModel::deletePlaylist,
-                                    onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
-                                    bottomPadding = bottomContentPadding
-                                )
-
-                                MainTab.SETTINGS -> SettingsScreen(
-                                    preferences = preferences,
-                                    equalizerState = playbackState.equalizerState,
-                                    artworkCacheSizeBytes = artworkCacheSize,
-                                    cachedLyricsCount = cachedLyricsCount,
-                                    providerStatuses = viewModel.providerStatuses,
-                                    onAccentPresetChange = viewModel::setAccentPreset,
-                                    onGlassIntensityChange = viewModel::setGlassIntensity,
-                                    onEqualizerEnabledChange = viewModel.playbackController::setEqualizerEnabled,
-                                    onEqualizerBandChange = viewModel.playbackController::setEqualizerBand,
-                                    onEqualizerPresetSelect = viewModel.playbackController::selectEqualizerPreset,
-                                    onAutoFetchArtworkChange = viewModel::setAutoFetchArtwork,
-                                    onAutoFetchLyricsChange = viewModel::setAutoFetchLyrics,
-                                    onPreferLocalLrcChange = viewModel::setPreferLocalLrc,
-                                    onGaplessChange = viewModel::setGaplessPlayback,
-                                    onCrossfadeChange = viewModel::setCrossfadeMs,
-                                    onSkipSilenceChange = viewModel::setSkipSilence,
-                                    onClearArtworkCache = viewModel::clearRemoteArtworkCache,
-                                    onClearLyricsCache = viewModel::clearLyricsCache,
-                                    onRescanLibrary = viewModel::scanLibrary,
-                                    bottomPadding = bottomContentPadding
-                                )
-                            }
-
-                            // Floating Mini-Player + Translucent Bottom Navigation Bar
-                            Column(
+                            Box(
                                 modifier = Modifier
-                                    .align(Alignment.BottomCenter)
+                                    .weight(1f)
                                     .fillMaxWidth()
-                                    .navigationBarsPadding()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val bottomContentPadding = if (playbackState.currentTrack != null) {
+                                    108.dp
+                                } else {
+                                    28.dp
+                                }
+
+                                AnimatedContent(
+                                    targetState = selectedTab,
+                                    transitionSpec = {
+                                        fadeIn(tween(220)) togetherWith fadeOut(tween(160))
+                                    },
+                                    label = "main_tab_transition"
+                                ) { tab ->
+                                    when (tab) {
+                                        MainTab.HOME -> HomeScreen(
+                                            hasAudioPermission = hasAudioPermission,
+                                            onRequestAudioPermission = requestPermissions,
+                                            allTracks = allTracks,
+                                            recentlyPlayed = recentlyPlayed,
+                                            mostPlayed = mostPlayed,
+                                            playlists = playlists,
+                                            albums = albums,
+                                            artists = artists,
+                                            searchQuery = searchQuery,
+                                            isScanning = isScanning,
+                                            currentTrackId = playbackState.currentTrack?.id,
+                                            isPlaying = playbackState.isPlaying,
+                                            glassIntensity = preferences.glassIntensity,
+                                            onSearchQueryChange = viewModel::updateSearchQuery,
+                                            onScanLibrary = viewModel::scanLibrary,
+                                            onPlayTracks = { list, idx ->
+                                                viewModel.playbackController.playTracks(list, idx)
+                                            },
+                                            onToggleFavorite = viewModel::toggleFavorite,
+                                            onPlayNext = viewModel.playbackController::playNext,
+                                            onAddToQueue = viewModel.playbackController::addToQueue,
+                                            onAddToPlaylistClick = { trackForPlaylistDialog = it },
+                                            onEditArtwork = { trackForArtworkEditor = it },
+                                            onCreatePlaylist = viewModel::createPlaylist,
+                                            onOpenPlaylist = { playlist ->
+                                                librarySubTab = 3
+                                                libraryDrillDown = LibraryDrillDown.PlaylistDetail(playlist)
+                                                selectedTab = MainTab.LIBRARY
+                                            },
+                                            onOpenStats = { overlay = OverlayDestination.Stats },
+                                            onOpenLibraryTab = { idx ->
+                                                librarySubTab = idx
+                                                libraryDrillDown = LibraryDrillDown.None
+                                                selectedTab = MainTab.LIBRARY
+                                            },
+                                            bottomPadding = bottomContentPadding
+                                        )
+
+                                        MainTab.LIBRARY -> LibraryScreen(
+                                            selectedTab = librarySubTab,
+                                            onSelectTab = { librarySubTab = it },
+                                            drillDown = libraryDrillDown,
+                                            onDrillDownChange = { libraryDrillDown = it },
+                                            allTracks = allTracks,
+                                            favorites = favorites,
+                                            albums = albums,
+                                            artists = artists,
+                                            playlists = playlists,
+                                            folders = folders,
+                                            sortOption = sortOption,
+                                            isScanning = isScanning,
+                                            currentTrackId = playbackState.currentTrack?.id,
+                                            isPlaying = playbackState.isPlaying,
+                                            glassIntensity = preferences.glassIntensity,
+                                            observePlaylistTracks = viewModel::observePlaylistTracks,
+                                            onSortOptionChange = viewModel::updateSortOption,
+                                            onScanLibrary = viewModel::scanLibrary,
+                                            onPlayTracks = { list, idx ->
+                                                viewModel.playbackController.playTracks(list, idx)
+                                            },
+                                            onToggleFavorite = viewModel::toggleFavorite,
+                                            onPlayNext = viewModel.playbackController::playNext,
+                                            onAddToQueue = viewModel.playbackController::addToQueue,
+                                            onAddToPlaylistClick = { trackForPlaylistDialog = it },
+                                            onEditArtwork = { trackForArtworkEditor = it },
+                                            onCreatePlaylist = viewModel::createPlaylist,
+                                            onDeletePlaylist = viewModel::deletePlaylist,
+                                            onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
+                                            bottomPadding = bottomContentPadding
+                                        )
+
+                                        MainTab.SETTINGS -> SettingsScreen(
+                                            preferences = preferences,
+                                            equalizerState = playbackState.equalizerState,
+                                            artworkCacheSizeBytes = artworkCacheSize,
+                                            cachedLyricsCount = cachedLyricsCount,
+                                            providerStatuses = viewModel.providerStatuses,
+                                            onAccentPresetChange = viewModel::setAccentPreset,
+                                            onGlassIntensityChange = viewModel::setGlassIntensity,
+                                            onEqualizerEnabledChange = viewModel.playbackController::setEqualizerEnabled,
+                                            onEqualizerBandChange = viewModel.playbackController::setEqualizerBand,
+                                            onEqualizerPresetSelect = viewModel.playbackController::selectEqualizerPreset,
+                                            onAutoFetchArtworkChange = viewModel::setAutoFetchArtwork,
+                                            onAutoFetchLyricsChange = viewModel::setAutoFetchLyrics,
+                                            onPreferLocalLrcChange = viewModel::setPreferLocalLrc,
+                                            onGaplessChange = viewModel::setGaplessPlayback,
+                                            onCrossfadeChange = viewModel::setCrossfadeMs,
+                                            onSkipSilenceChange = viewModel::setSkipSilence,
+                                            onClearArtworkCache = viewModel::clearRemoteArtworkCache,
+                                            onClearLyricsCache = viewModel::clearLyricsCache,
+                                            onRescanLibrary = viewModel::scanLibrary,
+                                            bottomPadding = bottomContentPadding
+                                        )
+                                    }
+                                }
+
+                                // Sleek Floating Mini-Player (no bottom navigation bar)
                                 val currentTrack = playbackState.currentTrack
                                 if (currentTrack != null) {
-                                    PersistentMiniPlayer(
-                                        track = currentTrack,
-                                        playbackState = playbackState,
-                                        glassIntensity = preferences.glassIntensity,
-                                        onOpenPlayer = { overlay = OverlayDestination.Player },
-                                        onTogglePlayPause = viewModel.playbackController::togglePlayPause,
-                                        onSkipNext = viewModel.playbackController::skipNext
-                                    )
-                                }
-
-                                if (!isExpandedWidth) {
-                                    FloatingGlassNavBar(
-                                        selectedTab = selectedTab,
-                                        glassIntensity = preferences.glassIntensity,
-                                        onSelectTab = { selectedTab = it }
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .navigationBarsPadding()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        PersistentMiniPlayer(
+                                            track = currentTrack,
+                                            playbackState = playbackState,
+                                            glassIntensity = preferences.glassIntensity,
+                                            onOpenPlayer = { overlay = OverlayDestination.Player },
+                                            onTogglePlayPause = viewModel.playbackController::togglePlayPause,
+                                            onSkipNext = viewModel.playbackController::skipNext,
+                                            modifier = Modifier.widthIn(max = 680.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    // Overlay Screens (Stats, Player, Lyrics, Share)
-                    AnimatedVisibility(
-                        visible = overlay is OverlayDestination.Stats,
-                        enter = fadeIn() + slideInVertically { it / 6 },
-                        exit = fadeOut() + slideOutVertically { it / 6 }
-                    ) {
-                        StatsScreen(
-                            period = statsPeriod,
-                            totalListenMs = totalListenMs,
-                            totalPlays = totalPlays,
-                            topTracks = topTracks,
-                            topArtists = topArtists,
-                            topAlbums = topAlbums,
-                            recentHistory = recentHistory,
-                            glassIntensity = preferences.glassIntensity,
-                            onPeriodChange = viewModel::updateStatsPeriod,
-                            onBack = { overlay = OverlayDestination.None }
-                        )
-                    }
+                        // Overlay Screens (Stats, Player, Lyrics, Share)
+                        AnimatedVisibility(
+                            visible = overlay is OverlayDestination.Stats,
+                            enter = fadeIn() + slideInVertically { it / 6 },
+                            exit = fadeOut() + slideOutVertically { it / 6 }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(ObsidianBlack.copy(alpha = 0.92f))
+                            ) {
+                                AmbientBackdrop(
+                                    dominantColor = playbackState.dynamicColors.dominant,
+                                    accentColor = primaryAccent,
+                                    secondaryColor = playbackState.dynamicColors.secondary,
+                                    artworkPath = playbackState.currentTrack?.artworkPath,
+                                    artworkBlurAlpha = 0.22f
+                                )
+                                StatsScreen(
+                                    period = statsPeriod,
+                                    totalListenMs = totalListenMs,
+                                    totalPlays = totalPlays,
+                                    topTracks = topTracks,
+                                    topArtists = topArtists,
+                                    topAlbums = topAlbums,
+                                    recentHistory = recentHistory,
+                                    glassIntensity = preferences.glassIntensity,
+                                    onPeriodChange = viewModel::updateStatsPeriod,
+                                    onBack = { overlay = OverlayDestination.None }
+                                )
+                            }
+                        }
 
-                    AnimatedVisibility(
-                        visible = overlay is OverlayDestination.Player,
-                        enter = fadeIn() + slideInVertically { it / 3 },
-                        exit = fadeOut() + slideOutVertically { it / 3 }
-                    ) {
-                        PlayerScreen(
-                            playbackState = playbackState,
-                            glassIntensity = preferences.glassIntensity,
-                            onCollapse = { overlay = OverlayDestination.None },
-                            onTogglePlayPause = viewModel.playbackController::togglePlayPause,
-                            onSeekTo = viewModel.playbackController::seekTo,
-                            onSkipPrevious = viewModel.playbackController::skipPrevious,
-                            onSkipNext = viewModel.playbackController::skipNext,
-                            onToggleShuffle = viewModel.playbackController::toggleShuffle,
-                            onCycleRepeat = viewModel.playbackController::cycleRepeatMode,
-                            onToggleFavorite = viewModel::toggleFavorite,
-                            onOpenLyrics = { overlay = OverlayDestination.Lyrics },
-                            onOpenShare = { overlay = OverlayDestination.Share(null) },
-                            onFetchArtwork = viewModel::refreshTrackArtwork,
-                            onAddToPlaylist = { trackForPlaylistDialog = it },
-                            onJumpToQueueIndex = viewModel.playbackController::playTrackAtQueueIndex,
-                            onRemoveFromQueue = viewModel.playbackController::removeFromQueue
-                        )
-                    }
+                        AnimatedVisibility(
+                            visible = overlay is OverlayDestination.Player,
+                            enter = fadeIn() + slideInVertically { it / 3 },
+                            exit = fadeOut() + slideOutVertically { it / 3 }
+                        ) {
+                            PlayerScreen(
+                                playbackState = playbackState,
+                                glassIntensity = preferences.glassIntensity,
+                                onCollapse = { overlay = OverlayDestination.None },
+                                onTogglePlayPause = viewModel.playbackController::togglePlayPause,
+                                onSeekTo = viewModel.playbackController::seekTo,
+                                onSkipPrevious = viewModel.playbackController::skipPrevious,
+                                onSkipNext = viewModel.playbackController::skipNext,
+                                onToggleShuffle = viewModel.playbackController::toggleShuffle,
+                                onCycleRepeat = viewModel.playbackController::cycleRepeatMode,
+                                onToggleFavorite = viewModel::toggleFavorite,
+                                onOpenLyrics = { overlay = OverlayDestination.Lyrics },
+                                onOpenShare = { overlay = OverlayDestination.Share(null) },
+                                onEditArtwork = { trackForArtworkEditor = it },
+                                onAddToPlaylist = { trackForPlaylistDialog = it },
+                                onJumpToQueueIndex = viewModel.playbackController::playTrackAtQueueIndex,
+                                onRemoveFromQueue = viewModel.playbackController::removeFromQueue
+                            )
+                        }
 
-                    AnimatedVisibility(
-                        visible = overlay is OverlayDestination.Lyrics,
-                        enter = fadeIn() + slideInVertically { it / 4 },
-                        exit = fadeOut() + slideOutVertically { it / 4 }
-                    ) {
-                        LyricsScreen(
-                            playbackState = playbackState,
-                            lyricsState = lyricsState,
-                            glassIntensity = preferences.glassIntensity,
-                            onBack = { overlay = OverlayDestination.Player },
-                            onTogglePlayPause = viewModel.playbackController::togglePlayPause,
-                            onSeekTo = viewModel.playbackController::seekTo,
-                            onRefreshLyrics = viewModel::refreshCurrentLyrics,
-                            onAdjustOffset = viewModel::adjustLyricsOffset,
-                            onShareQuote = { quote -> overlay = OverlayDestination.Share(quote) }
-                        )
-                    }
+                        AnimatedVisibility(
+                            visible = overlay is OverlayDestination.Lyrics,
+                            enter = fadeIn() + slideInVertically { it / 4 },
+                            exit = fadeOut() + slideOutVertically { it / 4 }
+                        ) {
+                            LyricsScreen(
+                                playbackState = playbackState,
+                                lyricsState = lyricsState,
+                                glassIntensity = preferences.glassIntensity,
+                                onBack = { overlay = OverlayDestination.Player },
+                                onTogglePlayPause = viewModel.playbackController::togglePlayPause,
+                                onSeekTo = viewModel.playbackController::seekTo,
+                                onRefreshLyrics = viewModel::refreshCurrentLyrics,
+                                onAdjustOffset = viewModel::adjustLyricsOffset,
+                                onShareQuote = { quote -> overlay = OverlayDestination.Share(quote) }
+                            )
+                        }
 
-                    AnimatedVisibility(
-                        visible = overlay is OverlayDestination.Share,
-                        enter = fadeIn() + slideInVertically { it / 4 },
-                        exit = fadeOut() + slideOutVertically { it / 4 }
-                    ) {
-                        val shareOverlay = overlay as? OverlayDestination.Share
-                        ShareScreen(
-                            track = playbackState.currentTrack,
-                            colors = playbackState.dynamicColors,
-                            lyricsState = lyricsState,
-                            initialQuote = shareOverlay?.quote,
-                            glassIntensity = preferences.glassIntensity,
-                            onShowMessage = { msg ->
-                                uiScope.launch { snackbarHostState.showSnackbar(msg) }
-                            },
-                            onBack = { overlay = OverlayDestination.Player }
-                        )
+                        AnimatedVisibility(
+                            visible = overlay is OverlayDestination.Share,
+                            enter = fadeIn() + slideInVertically { it / 4 },
+                            exit = fadeOut() + slideOutVertically { it / 4 }
+                        ) {
+                            val shareOverlay = overlay as? OverlayDestination.Share
+                            ShareScreen(
+                                track = playbackState.currentTrack,
+                                colors = playbackState.dynamicColors,
+                                lyricsState = lyricsState,
+                                initialQuote = shareOverlay?.quote,
+                                glassIntensity = preferences.glassIntensity,
+                                onShowMessage = { msg ->
+                                    uiScope.launch { snackbarHostState.showSnackbar(msg) }
+                                },
+                                onBack = { overlay = OverlayDestination.Player }
+                            )
+                        }
                     }
                 }
             }
@@ -511,6 +555,18 @@ fun AetherRootApp(viewModel: AetherViewModel) {
             }
         )
     }
+
+    val pendingArtworkTrack = trackForArtworkEditor
+    if (pendingArtworkTrack != null) {
+        val latestTrack = allTracks.firstOrNull { it.id == pendingArtworkTrack.id } ?: pendingArtworkTrack
+        CoverArtEditorSheet(
+            track = latestTrack,
+            glassIntensity = preferences.glassIntensity,
+            onDismiss = { trackForArtworkEditor = null },
+            onApplyArtwork = viewModel::applyCustomArtwork,
+            onRemoveCustomArtwork = viewModel::removeCustomArtwork
+        )
+    }
 }
 
 @Composable
@@ -520,7 +576,8 @@ private fun PersistentMiniPlayer(
     glassIntensity: GlassIntensity,
     onOpenPlayer: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSkipNext: () -> Unit
+    onSkipNext: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
     val progress = if (playbackState.durationMs > 0) {
@@ -531,9 +588,22 @@ private fun PersistentMiniPlayer(
         glassIntensity = glassIntensity,
         highlighted = true,
         shape = RoundedCornerShape(22.dp),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
+            .pointerInput(Unit) {
+                var dragY = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragY = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        dragY += dragAmount
+                        if (dragY < -60f) {
+                            onOpenPlayer()
+                            dragY = 0f
+                        }
+                    }
+                )
+            }
             .clickable(onClick = onOpenPlayer)
             .testTag("mini_player_bar")
     ) {
@@ -601,58 +671,6 @@ private fun PersistentMiniPlayer(
                     .fillMaxWidth()
                     .height(2.dp)
             )
-        }
-    }
-}
-
-@Composable
-private fun FloatingGlassNavBar(
-    selectedTab: MainTab,
-    glassIntensity: GlassIntensity,
-    onSelectTab: (MainTab) -> Unit
-) {
-    val palette = LocalAetherPalette.current
-    LiquidGlassSurface(
-        glassIntensity = glassIntensity,
-        shape = RoundedCornerShape(26.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("floating_nav_bar")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MainTab.entries.forEach { tab ->
-                val isSelected = tab == selectedTab
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onSelectTab(tab) }
-                        .minimumInteractiveComponentSize()
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                        .testTag("nav_tab_${tab.name.lowercase()}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = tab.icon,
-                        contentDescription = tab.label,
-                        tint = if (isSelected) palette.primaryAccent else SoftGrayText,
-                        modifier = Modifier.size(21.dp)
-                    )
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = if (isSelected) palette.primaryAccent else SoftGrayText
-                    )
-                }
-            }
         }
     }
 }

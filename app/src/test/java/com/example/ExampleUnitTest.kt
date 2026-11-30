@@ -87,4 +87,51 @@ class ExampleUnitTest {
         assertEquals("Fichier LRC local", ordered.first().providerName)
         assertFalse(ordered.last().isConfigured)
     }
+
+    @Test
+    fun `artwork lookup policy retries 503 and 429 and computes safe backoff`() {
+        assertTrue(com.example.data.artwork.ArtworkLookupPolicy.isRetryableHttpCode(503))
+        assertTrue(com.example.data.artwork.ArtworkLookupPolicy.isRetryableHttpCode(429))
+        assertFalse(com.example.data.artwork.ArtworkLookupPolicy.isRetryableHttpCode(404))
+        assertFalse(com.example.data.artwork.ArtworkLookupPolicy.isRetryableHttpCode(200))
+
+        assertEquals(1_200L, com.example.data.artwork.ArtworkLookupPolicy.computeBackoffMs(0, null))
+        assertEquals(2_400L, com.example.data.artwork.ArtworkLookupPolicy.computeBackoffMs(1, null))
+        assertEquals(3_000L, com.example.data.artwork.ArtworkLookupPolicy.computeBackoffMs(0, "3"))
+        assertEquals(8_000L, com.example.data.artwork.ArtworkLookupPolicy.computeBackoffMs(0, "30"))
+    }
+
+    @Test
+    fun `artwork lookup policy protects custom and embedded covers and upgrades itunes urls`() {
+        assertTrue(
+            com.example.data.artwork.ArtworkLookupPolicy.shouldProtectArtwork(
+                com.example.core.model.ArtworkSource.CUSTOM,
+                localFileExists = true
+            )
+        )
+        assertTrue(
+            com.example.data.artwork.ArtworkLookupPolicy.shouldProtectArtwork(
+                com.example.core.model.ArtworkSource.EMBEDDED,
+                localFileExists = true
+            )
+        )
+        assertFalse(
+            com.example.data.artwork.ArtworkLookupPolicy.shouldProtectArtwork(
+                com.example.core.model.ArtworkSource.CUSTOM,
+                localFileExists = false
+            )
+        )
+        assertFalse(
+            com.example.data.artwork.ArtworkLookupPolicy.shouldProtectArtwork(
+                com.example.core.model.ArtworkSource.ITUNES,
+                localFileExists = true
+            )
+        )
+        assertEquals(
+            "https://is1-ssl.mzstatic.com/image/thumb/Music/600x600bb.jpg",
+            com.example.data.artwork.ArtworkLookupPolicy.upgradeITunesArtworkUrl(
+                "http://is1-ssl.mzstatic.com/image/thumb/Music/100x100bb.jpg"
+            )
+        )
+    }
 }

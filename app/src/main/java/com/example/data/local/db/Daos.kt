@@ -62,7 +62,7 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE id = :id")
     fun observeTrackById(id: Long): Flow<TrackEntity?>
 
-    @Query("SELECT * FROM tracks WHERE isAvailable = 1 AND (artworkPath IS NULL OR artworkPath = '')")
+    @Query("SELECT * FROM tracks WHERE isAvailable = 1 AND (artworkPath IS NULL OR artworkPath = '') AND artworkSource != 'CUSTOM'")
     suspend fun getTracksMissingArtwork(): List<TrackEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -77,8 +77,11 @@ interface TrackDao {
     @Query("UPDATE tracks SET artworkPath = :path, artworkUri = :uri, artworkSource = :source WHERE id = :trackId")
     suspend fun updateArtwork(trackId: Long, path: String?, uri: String?, source: String)
 
-    @Query("UPDATE tracks SET artworkPath = :path, artworkSource = :source WHERE albumId = :albumId AND (artworkPath IS NULL OR artworkPath = '')")
+    @Query("UPDATE tracks SET artworkPath = :path, artworkSource = :source WHERE albumId = :albumId AND (artworkPath IS NULL OR artworkPath = '') AND artworkSource != 'CUSTOM'")
     suspend fun updateMissingAlbumArtwork(albumId: Long, path: String?, source: String)
+
+    @Query("UPDATE tracks SET artworkPath = NULL, artworkSource = 'NONE' WHERE id = :trackId")
+    suspend fun clearArtwork(trackId: Long)
 
     @Query("UPDATE tracks SET customLyricsOffsetMs = :offsetMs WHERE id = :trackId")
     suspend fun updateLyricsOffset(trackId: Long, offsetMs: Long)

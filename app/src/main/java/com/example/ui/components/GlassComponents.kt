@@ -1,7 +1,15 @@
 package com.example.ui.components
 
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +18,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,17 +31,27 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +64,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -60,12 +81,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.example.MainTab
 import com.example.R
+import com.example.core.model.ArtworkSource
 import com.example.core.model.Playlist
 import com.example.core.model.Track
 import com.example.data.preferences.GlassIntensity
+import com.example.ui.theme.AnthraciteElevated
 import com.example.ui.theme.AnthraciteSurface
-import com.example.ui.theme.GlassBorderSubtle
+import com.example.ui.theme.CoralAlert
 import com.example.ui.theme.LocalAetherPalette
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.OffWhiteText
@@ -78,46 +102,89 @@ fun AmbientBackdrop(
     dominantColor: Color,
     accentColor: Color,
     secondaryColor: Color,
+    artworkPath: String? = null,
+    artworkBlurAlpha: Float = 0.24f,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(color = ObsidianBlack)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    dominantColor.copy(alpha = 0.55f),
-                    ObsidianBlack.copy(alpha = 0f)
+    val context = LocalContext.current
+    val validArtworkFile = remember(artworkPath) {
+        artworkPath?.takeIf { File(it).exists() }?.let { File(it) }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(color = ObsidianBlack)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        dominantColor.copy(alpha = 0.58f),
+                        ObsidianBlack.copy(alpha = 0f)
+                    ),
+                    center = Offset(size.width * 0.18f, size.height * 0.14f),
+                    radius = size.maxDimension * 0.68f
                 ),
-                center = Offset(size.width * 0.2f, size.height * 0.14f),
-                radius = size.maxDimension * 0.65f
-            ),
-            radius = size.maxDimension * 0.65f,
-            center = Offset(size.width * 0.2f, size.height * 0.14f)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    accentColor.copy(alpha = 0.11f),
-                    ObsidianBlack.copy(alpha = 0f)
+                radius = size.maxDimension * 0.68f,
+                center = Offset(size.width * 0.18f, size.height * 0.14f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        accentColor.copy(alpha = 0.14f),
+                        ObsidianBlack.copy(alpha = 0f)
+                    ),
+                    center = Offset(size.width * 0.88f, size.height * 0.26f),
+                    radius = size.maxDimension * 0.52f
                 ),
-                center = Offset(size.width * 0.85f, size.height * 0.28f),
-                radius = size.maxDimension * 0.50f
-            ),
-            radius = size.maxDimension * 0.50f,
-            center = Offset(size.width * 0.85f, size.height * 0.28f)
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    secondaryColor.copy(alpha = 0.10f),
-                    ObsidianBlack.copy(alpha = 0f)
+                radius = size.maxDimension * 0.52f,
+                center = Offset(size.width * 0.88f, size.height * 0.26f)
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        secondaryColor.copy(alpha = 0.12f),
+                        ObsidianBlack.copy(alpha = 0f)
+                    ),
+                    center = Offset(size.width * 0.28f, size.height * 0.86f),
+                    radius = size.maxDimension * 0.58f
                 ),
-                center = Offset(size.width * 0.3f, size.height * 0.85f),
-                radius = size.maxDimension * 0.55f
-            ),
-            radius = size.maxDimension * 0.55f,
-            center = Offset(size.width * 0.3f, size.height * 0.85f)
-        )
+                radius = size.maxDimension * 0.58f,
+                center = Offset(size.width * 0.28f, size.height * 0.86f)
+            )
+        }
+
+        if (validArtworkFile != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(validArtworkFile)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            Modifier.blur(72.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .alpha(artworkBlurAlpha)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                ObsidianBlack.copy(alpha = 0.48f),
+                                ObsidianBlack.copy(alpha = 0.78f),
+                                ObsidianBlack.copy(alpha = 0.94f)
+                            )
+                        )
+                    )
+            )
+        }
     }
 }
 
@@ -127,38 +194,212 @@ fun LiquidGlassSurface(
     shape: Shape = RoundedCornerShape(20.dp),
     glassIntensity: GlassIntensity = GlassIntensity.BALANCED,
     highlighted: Boolean = false,
+    overrideAlpha: Float? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalAetherPalette.current
-    val fillAlpha = when (glassIntensity) {
-        GlassIntensity.SUBTLE -> 0.55f
-        GlassIntensity.BALANCED -> 0.72f
-        GlassIntensity.DEEP -> 0.88f
+    val fillAlpha = overrideAlpha ?: when (glassIntensity) {
+        GlassIntensity.SUBTLE -> 0.60f
+        GlassIntensity.BALANCED -> 0.76f
+        GlassIntensity.DEEP -> 0.90f
     }
-    val borderColor = if (highlighted) {
-        palette.primaryAccent.copy(alpha = 0.45f)
+
+    val borderBrush = if (highlighted) {
+        Brush.linearGradient(
+            colors = listOf(
+                palette.primaryAccent.copy(alpha = 0.62f),
+                Color.White.copy(alpha = 0.18f),
+                palette.primaryAccent.copy(alpha = 0.28f)
+            )
+        )
     } else {
-        GlassBorderSubtle
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.22f),
+                Color.White.copy(alpha = 0.08f),
+                Color.White.copy(alpha = 0.03f)
+            )
+        )
     }
 
     Surface(
         modifier = modifier,
         shape = shape,
         color = AnthraciteSurface.copy(alpha = fillAlpha),
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.dp, borderBrush),
         tonalElevation = 0.dp
     ) {
         Box(
             modifier = Modifier.background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.05f),
+                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.01f),
                         Color.Transparent
                     )
                 )
             ),
             content = content
         )
+    }
+}
+
+@Composable
+fun AetherTopNavigationHeader(
+    selectedTab: MainTab,
+    isStatsOpen: Boolean,
+    glassIntensity: GlassIntensity,
+    onSelectTab: (MainTab) -> Unit,
+    onOpenStats: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAetherPalette.current
+
+    LiquidGlassSurface(
+        glassIntensity = glassIntensity,
+        shape = RoundedCornerShape(24.dp),
+        overrideAlpha = when (glassIntensity) {
+            GlassIntensity.SUBTLE -> 0.68f
+            GlassIntensity.BALANCED -> 0.82f
+            GlassIntensity.DEEP -> 0.92f
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("top_glass_nav")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(palette.primaryAccent.copy(alpha = 0.14f))
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_aether_foreground),
+                        contentDescription = "Aether",
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(2.dp))
+
+                TopSegmentTab(
+                    label = "Accueil",
+                    selected = selectedTab == MainTab.HOME && !isStatsOpen,
+                    accentColor = palette.primaryAccent,
+                    onClick = { onSelectTab(MainTab.HOME) },
+                    testTag = "top_nav_home"
+                )
+                TopSegmentTab(
+                    label = "Bibliothèque",
+                    selected = selectedTab == MainTab.LIBRARY && !isStatsOpen,
+                    accentColor = palette.primaryAccent,
+                    onClick = { onSelectTab(MainTab.LIBRARY) },
+                    testTag = "top_nav_library"
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                IconButton(
+                    onClick = onOpenStats,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (isStatsOpen) palette.primaryAccent.copy(alpha = 0.18f)
+                            else Color.Transparent
+                        )
+                        .minimumInteractiveComponentSize()
+                        .testTag("top_nav_stats")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BarChart,
+                        contentDescription = "Statistiques",
+                        tint = if (isStatsOpen) palette.primaryAccent else SoftGrayText,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = { onSelectTab(MainTab.SETTINGS) },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (selectedTab == MainTab.SETTINGS && !isStatsOpen) {
+                                palette.primaryAccent.copy(alpha = 0.18f)
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .minimumInteractiveComponentSize()
+                        .testTag("top_nav_settings")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = "Paramètres",
+                        tint = if (selectedTab == MainTab.SETTINGS && !isStatsOpen) palette.primaryAccent else SoftGrayText,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopSegmentTab(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) accentColor.copy(alpha = 0.18f) else Color.Transparent,
+        animationSpec = tween(220),
+        label = "top_tab_bg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) OffWhiteText else SoftGrayText,
+        animationSpec = tween(220),
+        label = "top_tab_fg"
+    )
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = bgColor,
+        border = if (selected) BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)) else null,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .testTag(testTag)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                color = textColor,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -203,7 +444,7 @@ fun TrackRowItem(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
-    onFetchArtwork: () -> Unit,
+    onEditArtwork: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
@@ -214,7 +455,7 @@ fun TrackRowItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(
-                if (isCurrent) palette.primaryAccent.copy(alpha = 0.12f)
+                if (isCurrent) palette.primaryAccent.copy(alpha = 0.14f)
                 else Color.Transparent
             )
             .clickable(onClick = onClick)
@@ -291,7 +532,7 @@ fun TrackRowItem(
             DropdownMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
-                modifier = Modifier.background(AnthraciteSurface)
+                modifier = Modifier.background(AnthraciteElevated)
             ) {
                 DropdownMenuItem(
                     text = { Text("Lire ensuite", color = OffWhiteText) },
@@ -324,15 +565,181 @@ fun TrackRowItem(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Rechercher la pochette", color = OffWhiteText) },
+                    text = { Text("Modifier la pochette", color = OffWhiteText) },
                     leadingIcon = {
-                        Icon(Icons.Rounded.Album, contentDescription = null, tint = SoftGrayText)
+                        Icon(Icons.Rounded.Image, contentDescription = null, tint = palette.primaryAccent)
                     },
                     onClick = {
                         menuExpanded = false
-                        onFetchArtwork()
+                        onEditArtwork()
                     }
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CoverArtEditorSheet(
+    track: Track,
+    glassIntensity: GlassIntensity,
+    onDismiss: () -> Unit,
+    onApplyArtwork: (Track, Uri) -> Unit,
+    onRemoveCustomArtwork: (Track) -> Unit
+) {
+    val context = LocalContext.current
+    val palette = LocalAetherPalette.current
+    var previewUri by remember(track.id) { mutableStateOf<Uri?>(null) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            previewUri = uri
+        }
+    }
+
+    val sourceLabel = when {
+        previewUri != null -> "Aperçu sélectionné (non appliqué)"
+        track.artworkSource == ArtworkSource.CUSTOM -> "Pochette personnalisée active"
+        track.artworkSource == ArtworkSource.EMBEDDED -> "Pochette intégrée au fichier audio"
+        track.artworkSource == ArtworkSource.NONE -> "Aucune pochette locale"
+        else -> "Pochette récupérée automatiquement"
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = AnthraciteSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "Modifier la pochette",
+                style = MaterialTheme.typography.titleLarge,
+                color = OffWhiteText
+            )
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = OffWhiteText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${track.artist} • $sourceLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (previewUri != null || track.artworkSource == ArtworkSource.CUSTOM) {
+                        palette.primaryAccent
+                    } else {
+                        SoftGrayText
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            LiquidGlassSurface(
+                glassIntensity = glassIntensity,
+                highlighted = previewUri != null,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.size(216.dp)
+            ) {
+                val activeUri = previewUri
+                if (activeUri != null) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(activeUri)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Aperçu de la nouvelle pochette",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                    )
+                } else {
+                    AetherArtworkImage(
+                        artworkPath = track.artworkPath,
+                        artworkUri = track.artworkUri,
+                        contentDescription = track.album,
+                        cornerRadius = 20.dp,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp)
+                            .aspectRatio(1f)
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("cover_editor_pick_button")
+            ) {
+                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(if (previewUri != null || track.artworkSource == ArtworkSource.CUSTOM) "Remplacer l'image" else "Choisir une image sur l'appareil")
+            }
+
+            val pendingUri = previewUri
+            if (pendingUri != null) {
+                Button(
+                    onClick = {
+                        onApplyArtwork(track, pendingUri)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primaryAccent,
+                        contentColor = ObsidianBlack
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cover_editor_apply_button")
+                ) {
+                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Appliquer cette pochette", fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            if (track.artworkSource == ArtworkSource.CUSTOM) {
+                OutlinedButton(
+                    onClick = {
+                        onRemoveCustomArtwork(track)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, CoralAlert.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("cover_editor_remove_button")
+                ) {
+                    Icon(
+                        Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = CoralAlert,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Supprimer la pochette personnalisée", color = CoralAlert)
+                }
             }
         }
     }

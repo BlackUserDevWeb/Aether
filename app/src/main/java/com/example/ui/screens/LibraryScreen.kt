@@ -111,7 +111,7 @@ fun LibraryScreen(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
-    onFetchArtwork: (Track) -> Unit,
+    onEditArtwork: (Track) -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
@@ -153,7 +153,7 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onFetchArtwork = onFetchArtwork,
+                    onEditArtwork = onEditArtwork,
                     onDeletePlaylist = {
                         onDeletePlaylist(it)
                         onDrillDownChange(LibraryDrillDown.None)
@@ -262,7 +262,7 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onFetchArtwork = onFetchArtwork
+                    onEditArtwork = onEditArtwork
                 )
 
                 1 -> {
@@ -425,7 +425,7 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onFetchArtwork = onFetchArtwork
+                    onEditArtwork = onEditArtwork
                 )
 
                 5 -> {
@@ -499,7 +499,7 @@ private fun TrackListSection(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
-    onFetchArtwork: (Track) -> Unit
+    onEditArtwork: (Track) -> Unit
 ) {
     val palette = LocalAetherPalette.current
     if (tracks.isEmpty()) {
@@ -549,7 +549,7 @@ private fun TrackListSection(
                 onPlayNext = { onPlayNext(track) },
                 onAddToQueue = { onAddToQueue(track) },
                 onAddToPlaylist = { onAddToPlaylistClick(track) },
-                onFetchArtwork = { onFetchArtwork(track) }
+                onEditArtwork = { onEditArtwork(track) }
             )
         }
     }
@@ -570,7 +570,7 @@ private fun LibraryDrillDownView(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
-    onFetchArtwork: (Track) -> Unit,
+    onEditArtwork: (Track) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit
 ) {
@@ -673,7 +673,7 @@ private fun LibraryDrillDownView(
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onAddToPlaylist = { onAddToPlaylistClick(track) },
-                                onFetchArtwork = { onFetchArtwork(track) }
+                                onEditArtwork = { onEditArtwork(track) }
                             )
                         }
                         if (drillDown is LibraryDrillDown.PlaylistDetail) {

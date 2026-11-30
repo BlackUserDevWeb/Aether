@@ -103,14 +103,14 @@ object ShareCardGenerator {
         )
 
         val cardFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCC151B25.toInt()
+            color = 0xDF101620.toInt()
         }
         canvas.drawRoundRect(cardRect, 48f, 48f, cardFillPaint)
 
         val cardBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.5f
-            color = 0x33FFFFFF
+            strokeWidth = 3f
+            color = 0x44FFFFFF
         }
         canvas.drawRoundRect(cardRect, 48f, 48f, cardBorderPaint)
 

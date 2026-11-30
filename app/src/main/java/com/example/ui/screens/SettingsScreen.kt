@@ -294,7 +294,7 @@ fun SettingsScreen(
                 ) {
                     SettingsSwitchRow(
                         title = "Recherche auto des pochettes manquantes",
-                        subtitle = "MusicBrainz & Cover Art Archive en arrière-plan",
+                        subtitle = "iTunes, Deezer, MusicBrainz & Cover Art Archive en arrière-plan",
                         checked = preferences.autoFetchArtwork,
                         onCheckedChange = onAutoFetchArtworkChange
                     )

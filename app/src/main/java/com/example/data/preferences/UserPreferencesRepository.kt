@@ -46,7 +46,8 @@ data class UserPreferences(
     val lastTrackId: Long = -1L,
     val lastPositionMs: Long = 0L,
     val lastQueueIds: List<Long> = emptyList(),
-    val lastScanTimestampMs: Long = 0L
+    val lastScanTimestampMs: Long = 0L,
+    val hasCompletedOnboarding: Boolean = false
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -70,6 +71,7 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
         val LAST_QUEUE_IDS = stringPreferencesKey("last_queue_ids")
         val LAST_SCAN_MS = longPreferencesKey("last_scan_ms")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -99,7 +101,8 @@ class UserPreferencesRepository(private val context: Context) {
                 ?.split(",")
                 ?.mapNotNull { it.toLongOrNull() }
                 ?: emptyList(),
-            lastScanTimestampMs = prefs[Keys.LAST_SCAN_MS] ?: 0L
+            lastScanTimestampMs = prefs[Keys.LAST_SCAN_MS] ?: 0L,
+            hasCompletedOnboarding = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
 
@@ -176,5 +179,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setLastScanTimestamp(timestampMs: Long) {
         context.dataStore.edit { it[Keys.LAST_SCAN_MS] = timestampMs }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 }

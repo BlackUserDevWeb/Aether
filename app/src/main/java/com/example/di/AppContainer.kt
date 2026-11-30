@@ -10,7 +10,9 @@ import com.example.data.lyrics.LrcLibProvider
 import com.example.data.lyrics.LyricsRepository
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.remote.CoverArtArchiveApi
+import com.example.data.remote.DeezerSearchApi
 import com.example.data.remote.GeniusApi
+import com.example.data.remote.ITunesSearchApi
 import com.example.data.remote.LrcLibApi
 import com.example.data.remote.MusicBrainzApi
 import com.example.data.repository.MusicLibraryRepository
@@ -46,11 +48,12 @@ class AppContainer(context: Context) {
             else HttpLoggingInterceptor.Level.NONE
         }
         OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(25, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
-                    .header("User-Agent", "AetherMusicPlayer/1.0 (https://github.com/aether-player)")
+                    .header("User-Agent", "AetherMusic/${BuildConfig.VERSION_NAME} (aether-music-player@proton.me)")
                     .build()
                 chain.proceed(request)
             }
@@ -58,10 +61,21 @@ class AppContainer(context: Context) {
             .build()
     }
 
+    private val apiOkHttpClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("Accept", "application/json")
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
+    }
+
     private val lrcLibApi: LrcLibApi by lazy {
         Retrofit.Builder()
             .baseUrl("https://lrclib.net/")
-            .client(okHttpClient)
+            .client(apiOkHttpClient)
             .addConverterFactory(json.asConverterFactory(jsonMediaType))
             .build()
             .create(LrcLibApi::class.java)
@@ -70,7 +84,7 @@ class AppContainer(context: Context) {
     private val musicBrainzApi: MusicBrainzApi by lazy {
         Retrofit.Builder()
             .baseUrl("https://musicbrainz.org/")
-            .client(okHttpClient)
+            .client(apiOkHttpClient)
             .addConverterFactory(json.asConverterFactory(jsonMediaType))
             .build()
             .create(MusicBrainzApi::class.java)
@@ -79,14 +93,32 @@ class AppContainer(context: Context) {
     private val coverArtArchiveApi: CoverArtArchiveApi by lazy {
         Retrofit.Builder()
             .baseUrl("https://coverartarchive.org/")
-            .client(okHttpClient)
+            .client(apiOkHttpClient)
             .addConverterFactory(json.asConverterFactory(jsonMediaType))
             .build()
             .create(CoverArtArchiveApi::class.java)
     }
 
+    private val iTunesSearchApi: ITunesSearchApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://itunes.apple.com/")
+            .client(apiOkHttpClient)
+            .addConverterFactory(json.asConverterFactory(jsonMediaType))
+            .build()
+            .create(ITunesSearchApi::class.java)
+    }
+
+    private val deezerSearchApi: DeezerSearchApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api.deezer.com/")
+            .client(apiOkHttpClient)
+            .addConverterFactory(json.asConverterFactory(jsonMediaType))
+            .build()
+            .create(DeezerSearchApi::class.java)
+    }
+
     private val geniusOkHttpClient: OkHttpClient by lazy {
-        okHttpClient.newBuilder()
+        apiOkHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val token = BuildConfig.GENIUS_ACCESS_TOKEN
                 val req = chain.request().newBuilder().apply {
@@ -126,6 +158,8 @@ class AppContainer(context: Context) {
         artworkDao = database.artworkDao(),
         musicBrainzApi = musicBrainzApi,
         coverArtArchiveApi = coverArtArchiveApi,
+        iTunesSearchApi = iTunesSearchApi,
+        deezerSearchApi = deezerSearchApi,
         okHttpClient = okHttpClient
     )
 
