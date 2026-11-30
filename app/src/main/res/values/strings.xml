@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Aether</string>
+    <string name="widget_compact_name">Aether Compact</string>
+    <string name="widget_compact_description">Lecteur minimaliste transparent sans pochette</string>
+    <string name="widget_expanded_name">Aether Étendu</string>
+    <string name="widget_expanded_description">Lecteur minimaliste transparent avec pochette d\'album</string>
+    <string name="notification_channel_playback">Lecture musicale</string>
+    <string name="notification_channel_playback_desc">Contrôles de lecture audio en arrière-plan</string>
+    <string name="cd_play">Lire</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_previous">Morceau précédent</string>
+    <string name="cd_next">Morceau suivant</string>
+    <string name="cd_album_art">Pochette d\'album</string>
+    <string name="cd_favorite">Favori</string>
+    <string name="cd_shuffle">Lecture aléatoire</string>
+    <string name="cd_repeat">Répétition</string>
+    <string name="cd_lyrics">Paroles synchronisées</string>
+    <string name="cd_share">Partager</string>
+    <string name="cd_queue">File d\'attente</string>
+    <string name="cd_back">Retour</string>
+</resources>
