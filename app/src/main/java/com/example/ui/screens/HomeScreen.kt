@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +102,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
+    val haptic = LocalHapticFeedback.current
     var searchVisible by remember { mutableStateOf(searchQuery.isNotBlank()) }
     var sortMenuOpen by remember { mutableStateOf(false) }
 
@@ -165,10 +169,15 @@ fun HomeScreen(
 
             IconButton(
                 onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                     searchVisible = !searchVisible
                     if (!searchVisible) onSearchQueryChange("")
                 },
-                modifier = Modifier.testTag("home_search_button")
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .testTag("home_search_button")
             ) {
                 Icon(
                     imageVector = if (searchVisible) Icons.Rounded.Close else Icons.Rounded.Search,
@@ -179,8 +188,12 @@ fun HomeScreen(
 
             Box {
                 IconButton(
-                    onClick = { sortMenuOpen = true },
-                    modifier = Modifier.testTag("home_sort_button")
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); sortMenuOpen = true },
+                    modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .testTag("home_sort_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Sort,
@@ -211,8 +224,12 @@ fun HomeScreen(
             }
 
             IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.testTag("home_settings_button")
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); onOpenSettings() },
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .testTag("home_settings_button")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
@@ -256,7 +273,7 @@ fun HomeScreen(
             item {
                 FilterChip(
                     selected = true,
-                    onClick = { onSearchQueryChange("") },
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSearchQueryChange("") },
                     label = { Text("Songs") },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = palette.primaryAccent,
@@ -276,7 +293,7 @@ fun HomeScreen(
             itemsIndexed(categories) { _, category ->
                 FilterChip(
                     selected = false,
-                    onClick = { onOpenLibraryTab(category.second) },
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenLibraryTab(category.second) },
                     label = { Text(category.first) },
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = AnthraciteSurface.copy(alpha = 0.58f),
