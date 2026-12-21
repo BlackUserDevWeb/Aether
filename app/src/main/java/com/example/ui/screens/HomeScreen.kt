@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,6 +50,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.core.model.Album
 import com.example.core.model.Artist
@@ -153,7 +155,7 @@ fun HomeScreen(
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.1.dp.value.let { androidx.compose.ui.unit.TextUnit(it, androidx.compose.ui.unit.TextUnitType.Sp) }
+                    letterSpacing = 1.1.sp
                 ),
                 color = OffWhiteText,
                 maxLines = 1
