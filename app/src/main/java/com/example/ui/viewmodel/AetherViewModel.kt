@@ -67,7 +67,7 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _sortOption = MutableStateFlow(LibrarySortOption.TITLE)
+    private val _sortOption = MutableStateFlow(LibrarySortOption.DATE_ADDED)
     val sortOption: StateFlow<LibrarySortOption> = _sortOption.asStateFlow()
 
     private val _isScanning = MutableStateFlow(false)
@@ -160,6 +160,12 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
         refreshCacheMetrics()
         observeCurrentTrackForEnrichment()
         observeMissingArtworkInLibrary()
+        viewModelScope.launch {
+            prefsRepo.preferencesFlow
+                .map { it.librarySortOption }
+                .distinctUntilChanged()
+                .collect { _sortOption.value = it }
+        }
     }
 
     private fun observeCurrentTrackForEnrichment() {
@@ -241,17 +247,11 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 val result = scanner.scanLibrary()
                 prefsRepo.setLastScanTimestamp(System.currentTimeMillis())
-                _statusMessage.value = buildString {
-                    append("${result.totalFound} morceau(x) détecté(s)")
-                    if (result.newlyAdded > 0) append(" • ${result.newlyAdded} nouveau(x)")
-                    if (result.markedUnavailable > 0) append(" • ${result.markedUnavailable} absent(s)")
-                }
                 if (prefsRepo.getSnapshot().autoFetchArtwork) {
                     LibraryEnrichmentWorker.enqueueImmediateEnrichment(getApplication())
                 }
                 refreshCacheMetrics()
             } catch (e: Exception) {
-                _statusMessage.value = "Erreur de scan : ${e.message ?: "inconnue"}"
             } finally {
                 _isScanning.value = false
             }
@@ -340,6 +340,7 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateSortOption(option: LibrarySortOption) {
         _sortOption.value = option
+        viewModelScope.launch { prefsRepo.setLibrarySortOption(option) }
     }
 
     fun updateStatsPeriod(period: StatsPeriod) {
