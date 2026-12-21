@@ -275,7 +275,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                         )
 
                         Column(modifier = Modifier.fillMaxSize()) {
-                            val showTopHeader = !(selectedTab == MainTab.LIBRARY && libraryDrillDown != LibraryDrillDown.None)
+                            val showTopHeader = selectedTab != MainTab.HOME && !(selectedTab == MainTab.LIBRARY && libraryDrillDown != LibraryDrillDown.None)
                             AnimatedVisibility(
                                 visible = showTopHeader,
                                 enter = fadeIn(tween(180)),
@@ -334,7 +334,13 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             currentTrackId = playbackState.currentTrack?.id,
                                             isPlaying = playbackState.isPlaying,
                                             glassIntensity = preferences.glassIntensity,
+                                            sortOption = sortOption,
                                             onSearchQueryChange = viewModel::updateSearchQuery,
+                                            onSortOptionChange = viewModel::updateSortOption,
+                                            onOpenSettings = {
+                                                selectedTab = MainTab.SETTINGS
+                                                overlay = OverlayDestination.None
+                                            },
                                             onScanLibrary = viewModel::scanLibrary,
                                             onPlayTracks = { list, idx ->
                                                 viewModel.playbackController.playTracks(list, idx)
