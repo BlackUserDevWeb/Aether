@@ -270,6 +270,9 @@ fun LibraryScreen(
                         EmptyLibraryNotice("Aucun album disponible.", glassIntensity)
                     } else {
                         LazyVerticalGrid(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                             columns = GridCells.Adaptive(minSize = 152.dp),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
