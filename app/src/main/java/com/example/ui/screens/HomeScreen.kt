@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,35 +14,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,25 +42,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.core.model.Album
 import com.example.core.model.Artist
+import com.example.core.model.LibrarySortOption
 import com.example.core.model.Playlist
 import com.example.core.model.Track
 import com.example.data.preferences.GlassIntensity
-import com.example.ui.components.AetherArtworkImage
-import com.example.ui.components.CreatePlaylistDialog
-import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.TrackRowItem
 import com.example.ui.theme.AnthraciteSurface
-import com.example.ui.theme.GlassBorderSubtle
+import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalAetherPalette
-import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.OffWhiteText
 import com.example.ui.theme.SoftGrayText
 
@@ -87,7 +78,10 @@ fun HomeScreen(
     currentTrackId: Long?,
     isPlaying: Boolean,
     glassIntensity: GlassIntensity,
+    sortOption: LibrarySortOption,
     onSearchQueryChange: (String) -> Unit,
+    onSortOptionChange: (LibrarySortOption) -> Unit,
+    onOpenSettings: () -> Unit,
     onScanLibrary: () -> Unit,
     onPlayTracks: (List<Track>, Int) -> Unit,
     onToggleFavorite: (Track) -> Unit,
@@ -103,640 +97,255 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
-    var showCreatePlaylist by remember { mutableStateOf(false) }
+    var searchVisible by remember { mutableStateOf(searchQuery.isNotBlank()) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
 
-    val searchResultsTracks = remember(searchQuery, allTracks) {
-        if (searchQuery.isBlank()) emptyList()
-        else allTracks.filter {
-            it.title.contains(searchQuery, ignoreCase = true) ||
-                it.artist.contains(searchQuery, ignoreCase = true) ||
-                it.album.contains(searchQuery, ignoreCase = true)
+    val visibleTracks = remember(allTracks, searchQuery) {
+        if (searchQuery.isBlank()) allTracks
+        else allTracks.filter { track ->
+            track.title.contains(searchQuery, ignoreCase = true) ||
+                track.artist.contains(searchQuery, ignoreCase = true) ||
+                track.album.contains(searchQuery, ignoreCase = true)
         }
     }
 
-    val searchResultsAlbums = remember(searchQuery, albums) {
-        if (searchQuery.isBlank()) emptyList()
-        else albums.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                it.artist.contains(searchQuery, ignoreCase = true)
-        }
-    }
-
-    val searchResultsArtists = remember(searchQuery, artists) {
-        if (searchQuery.isBlank()) emptyList()
-        else artists.filter { it.name.contains(searchQuery, ignoreCase = true) }
-    }
-
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 760.dp),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                bottom = bottomPadding
-            ),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Votre espace",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = OffWhiteText
-                        )
-                        Text(
-                            text = "${allTracks.size} titre(s) dans votre bibliothèque",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SoftGrayText
-                        )
-                    }
-                    LiquidGlassSurface(
-                        glassIntensity = glassIntensity,
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        IconButton(
-                            onClick = onScanLibrary,
-                            enabled = !isScanning,
-                            modifier = Modifier.testTag("home_scan_button")
-                        ) {
-                            if (isScanning) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = palette.primaryAccent
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Scanner les fichiers audio",
-                                    tint = palette.primaryAccent
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (!hasAudioPermission) {
-                item {
-                    LiquidGlassSurface(
-                        glassIntensity = glassIntensity,
-                        highlighted = true,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Security,
-                                    contentDescription = null,
-                                    tint = palette.primaryAccent
-                                )
-                                Text(
-                                    text = "Autorisation audio requise",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = OffWhiteText
-                                )
-                            }
-                            Text(
-                                text = "Autorisez l'accès aux fichiers audio locaux pour détecter automatiquement vos morceaux, albums et pochettes intégrées.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = SoftGrayText
-                            )
-                            Button(
-                                onClick = onRequestAudioPermission,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = palette.primaryAccent,
-                                    contentColor = ObsidianBlack
-                                ),
-                                modifier = Modifier.testTag("grant_audio_permission_button")
-                            ) {
-                                Text("Autoriser l'accès audio", fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Glass Search Bar
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    singleLine = true,
-                    placeholder = {
-                        Text(
-                            "Rechercher un titre, un artiste ou un album",
-                            color = SoftGrayText
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            tint = palette.primaryAccent
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Effacer la recherche",
-                                    tint = SoftGrayText
-                                )
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = AnthraciteSurface.copy(alpha = 0.78f),
-                        unfocusedContainerColor = AnthraciteSurface.copy(alpha = 0.56f),
-                        focusedBorderColor = palette.primaryAccent.copy(alpha = 0.65f),
-                        unfocusedBorderColor = GlassBorderSubtle,
-                        focusedTextColor = OffWhiteText,
-                        unfocusedTextColor = OffWhiteText
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_search_input")
-                )
-            }
-
-            if (searchQuery.isNotBlank()) {
-                if (searchResultsTracks.isEmpty() && searchResultsAlbums.isEmpty() && searchResultsArtists.isEmpty()) {
-                    item {
-                        LiquidGlassSurface(glassIntensity = glassIntensity, modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Aucun résultat pour « $searchQuery ».",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = SoftGrayText,
-                                modifier = Modifier.padding(20.dp)
-                            )
-                        }
-                    }
-                } else {
-                    if (searchResultsTracks.isNotEmpty()) {
-                        item {
-                            SectionTitle(title = "Morceaux (${searchResultsTracks.size})")
-                        }
-                        itemsIndexed(searchResultsTracks.take(20), key = { _, t -> t.id }) { idx, track ->
-                            TrackRowItem(
-                                track = track,
-                                isCurrent = track.id == currentTrackId,
-                                isPlaying = isPlaying,
-                                onClick = { onPlayTracks(searchResultsTracks, idx) },
-                                onToggleFavorite = { onToggleFavorite(track) },
-                                onPlayNext = { onPlayNext(track) },
-                                onAddToQueue = { onAddToQueue(track) },
-                                onAddToPlaylist = { onAddToPlaylistClick(track) },
-                                onEditArtwork = { onEditArtwork(track) }
-                            )
-                        }
-                    }
-                    if (searchResultsAlbums.isNotEmpty()) {
-                        item { SectionTitle(title = "Albums (${searchResultsAlbums.size})") }
-                        item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(searchResultsAlbums, key = { it.albumId }) { album ->
-                                    AlbumCompactCard(
-                                        album = album,
-                                        glassIntensity = glassIntensity,
-                                        onClick = {
-                                            val albumTracks = allTracks.filter { it.albumId == album.albumId }
-                                            if (albumTracks.isNotEmpty()) onPlayTracks(albumTracks, 0)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (searchResultsArtists.isNotEmpty()) {
-                        item { SectionTitle(title = "Artistes (${searchResultsArtists.size})") }
-                        item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(searchResultsArtists, key = { it.name }) { artist ->
-                                    LiquidGlassSurface(
-                                        glassIntensity = glassIntensity,
-                                        modifier = Modifier.clickable {
-                                            val artistTracks = allTracks.filter { it.artist == artist.name }
-                                            if (artistTracks.isNotEmpty()) onPlayTracks(artistTracks, 0)
-                                        }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(Icons.Rounded.Person, contentDescription = null, tint = palette.primaryAccent)
-                                            Column {
-                                                Text(artist.name, color = OffWhiteText, style = MaterialTheme.typography.titleSmall)
-                                                Text("${artist.trackCount} titre(s)", color = SoftGrayText, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                // Quick Library Shortcuts
-                item {
-                    SectionTitle(title = "Accès rapide")
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        item {
-                            QuickAccessPill(
-                                icon = Icons.Rounded.LibraryMusic,
-                                label = "Morceaux",
-                                count = allTracks.size,
-                                glassIntensity = glassIntensity,
-                                onClick = { onOpenLibraryTab(0) }
-                            )
-                        }
-                        item {
-                            QuickAccessPill(
-                                icon = Icons.Rounded.Album,
-                                label = "Albums",
-                                count = albums.size,
-                                glassIntensity = glassIntensity,
-                                onClick = { onOpenLibraryTab(1) }
-                            )
-                        }
-                        item {
-                            QuickAccessPill(
-                                icon = Icons.Rounded.Person,
-                                label = "Artistes",
-                                count = artists.size,
-                                glassIntensity = glassIntensity,
-                                onClick = { onOpenLibraryTab(2) }
-                            )
-                        }
-                        item {
-                            QuickAccessPill(
-                                icon = Icons.Rounded.Favorite,
-                                label = "Favoris",
-                                count = allTracks.count { it.isFavorite },
-                                glassIntensity = glassIntensity,
-                                onClick = { onOpenLibraryTab(4) }
-                            )
-                        }
-                        item {
-                            QuickAccessPill(
-                                icon = Icons.Rounded.Folder,
-                                label = "Dossiers",
-                                count = null,
-                                glassIntensity = glassIntensity,
-                                onClick = { onOpenLibraryTab(5) }
-                            )
-                        }
-                    }
-                }
-
-                // Recently Played
-                if (recentlyPlayed.isNotEmpty()) {
-                    item {
-                        SectionTitle(title = "Écoutés récemment")
-                        Spacer(modifier = Modifier.height(10.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            itemsIndexed(recentlyPlayed, key = { _, t -> t.id }) { idx, track ->
-                                TrackSquareCard(
-                                    track = track,
-                                    isCurrent = track.id == currentTrackId,
-                                    glassIntensity = glassIntensity,
-                                    onClick = { onPlayTracks(recentlyPlayed, idx) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Playlists
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SectionTitle(title = "Playlists")
-                        TextButton(
-                            onClick = { showCreatePlaylist = true },
-                            modifier = Modifier.testTag("home_create_playlist_button")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Créer")
-                        }
-                    }
-                    if (playlists.isEmpty()) {
-                        LiquidGlassSurface(
-                            glassIntensity = glassIntensity,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showCreatePlaylist = true }
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                                    contentDescription = null,
-                                    tint = palette.primaryAccent
-                                )
-                                Column {
-                                    Text(
-                                        "Créer votre première playlist",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = OffWhiteText
-                                    )
-                                    Text(
-                                        "Regroupez vos morceaux par ambiance ou moment.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = SoftGrayText
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(playlists, key = { it.id }) { playlist ->
-                                LiquidGlassSurface(
-                                    glassIntensity = glassIntensity,
-                                    modifier = Modifier
-                                        .width(164.dp)
-                                        .clickable { onOpenPlaylist(playlist) }
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        AetherArtworkImage(
-                                            artworkPath = playlist.coverPath,
-                                            contentDescription = playlist.name,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(104.dp),
-                                            cornerRadius = 12.dp
-                                        )
-                                        Spacer(modifier = Modifier.height(8.dp))
-                                        Text(
-                                            playlist.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = OffWhiteText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            "${playlist.trackCount} titre(s)",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = SoftGrayText
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Most Played
-                if (mostPlayed.isNotEmpty()) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SectionTitle(title = "Les plus écoutés")
-                            TextButton(onClick = onOpenStats) {
-                                Text("Statistiques")
-                            }
-                        }
-                    }
-                    itemsIndexed(mostPlayed.take(6), key = { _, t -> t.id }) { idx, track ->
-                        TrackRowItem(
-                            track = track,
-                            isCurrent = track.id == currentTrackId,
-                            isPlaying = isPlaying,
-                            onClick = { onPlayTracks(mostPlayed, idx) },
-                            onToggleFavorite = { onToggleFavorite(track) },
-                            onPlayNext = { onPlayNext(track) },
-                            onAddToQueue = { onAddToQueue(track) },
-                            onAddToPlaylist = { onAddToPlaylistClick(track) },
-                            onEditArtwork = { onEditArtwork(track) }
-                        )
-                    }
-                } else if (allTracks.isEmpty() && hasAudioPermission) {
-                    item {
-                        LiquidGlassSurface(glassIntensity = glassIntensity, modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.padding(22.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = "Aucun fichier musical détecté",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = OffWhiteText
-                                )
-                                Text(
-                                    text = "Aether exclut automatiquement les sonneries, notifications et messages vocaux. Ajoutez vos fichiers audio dans le dossier Music et relancez le scan.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = SoftGrayText
-                                )
-                                Button(
-                                    onClick = onScanLibrary,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.primaryAccent,
-                                        contentColor = ObsidianBlack
-                                    )
-                                ) {
-                                    Text("Relancer le scan")
-                                }
-                            }
-                        }
-                    }
-                } else if (allTracks.isNotEmpty()) {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SectionTitle(title = "À découvrir dans votre bibliothèque")
-                            TextButton(onClick = { onPlayTracks(allTracks.shuffled(), 0) }) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Lecture aléatoire")
-                            }
-                        }
-                    }
-                    itemsIndexed(allTracks.take(8), key = { _, t -> t.id }) { idx, track ->
-                        TrackRowItem(
-                            track = track,
-                            isCurrent = track.id == currentTrackId,
-                            isPlaying = isPlaying,
-                            onClick = { onPlayTracks(allTracks, idx) },
-                            onToggleFavorite = { onToggleFavorite(track) },
-                            onPlayNext = { onPlayNext(track) },
-                            onAddToQueue = { onAddToQueue(track) },
-                            onAddToPlaylist = { onAddToPlaylistClick(track) },
-                            onEditArtwork = { onEditArtwork(track) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showCreatePlaylist) {
-        CreatePlaylistDialog(
-            onDismiss = { showCreatePlaylist = false },
-            onCreate = onCreatePlaylist
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleLarge,
-        color = OffWhiteText
-    )
-}
-
-@Composable
-private fun QuickAccessPill(
-    icon: ImageVector,
-    label: String,
-    count: Int?,
-    glassIntensity: GlassIntensity,
-    onClick: () -> Unit
-) {
-    val palette = LocalAetherPalette.current
-    LiquidGlassSurface(
-        glassIntensity = glassIntensity,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.clickable(onClick = onClick)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .widthIn(max = 760.dp)
+            .padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = palette.primaryAccent, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, color = OffWhiteText)
-            if (count != null) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = SoftGrayText
+            Box(
+                modifier = Modifier.size(42.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    palette.primaryAccent.copy(alpha = 0.24f),
+                                    palette.primaryAccent.copy(alpha = 0.07f),
+                                    Color.Transparent
+                                )
+                            ),
+                            CircleShape
+                        )
+                )
+                Image(
+                    painter = painterResource(id = R.drawable.ic_aether_foreground),
+                    contentDescription = "Logo Aether Music",
+                    modifier = Modifier.size(38.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(9.dp))
+            Text(
+                text = "AETHER",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.dp.value.let { androidx.compose.ui.unit.TextUnit(it, androidx.compose.ui.unit.TextUnitType.Sp) }
+                ),
+                color = OffWhiteText,
+                maxLines = 1
+            )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            IconButton(
+                onClick = {
+                    searchVisible = !searchVisible
+                    if (!searchVisible) onSearchQueryChange("")
+                },
+                modifier = Modifier.testTag("home_search_button")
+            ) {
+                Icon(
+                    imageVector = if (searchVisible) Icons.Rounded.Close else Icons.Rounded.Search,
+                    contentDescription = "Rechercher",
+                    tint = OffWhiteText
+                )
+            }
+
+            Box {
+                IconButton(
+                    onClick = { sortMenuOpen = true },
+                    modifier = Modifier.testTag("home_sort_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Sort,
+                        contentDescription = "Trier les morceaux",
+                        tint = OffWhiteText
+                    )
+                }
+                DropdownMenu(
+                    expanded = sortMenuOpen,
+                    onDismissRequest = { sortMenuOpen = false },
+                    modifier = Modifier.background(AnthraciteSurface)
+                ) {
+                    LibrarySortOption.entries.forEach { option ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = option.label,
+                                    color = if (option == sortOption) palette.primaryAccent else OffWhiteText
+                                )
+                            },
+                            onClick = {
+                                sortMenuOpen = false
+                                onSortOptionChange(option)
+                            }
+                        )
+                    }
+                }
+            }
+
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.testTag("home_settings_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Paramètres",
+                    tint = OffWhiteText
                 )
             }
         }
-    }
-}
 
-@Composable
-private fun TrackSquareCard(
-    track: Track,
-    isCurrent: Boolean,
-    glassIntensity: GlassIntensity,
-    onClick: () -> Unit
-) {
-    val palette = LocalAetherPalette.current
-    LiquidGlassSurface(
-        glassIntensity = glassIntensity,
-        highlighted = isCurrent,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier
-            .width(142.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            AetherArtworkImage(
-                artworkPath = track.artworkPath,
-                artworkUri = track.artworkUri,
-                contentDescription = track.album,
+        if (searchVisible) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                singleLine = true,
+                placeholder = {
+                    Text("Titre, artiste ou album", color = SoftGrayText)
+                },
+                shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = AnthraciteSurface.copy(alpha = 0.68f),
+                    unfocusedContainerColor = AnthraciteSurface.copy(alpha = 0.42f),
+                    focusedBorderColor = palette.primaryAccent.copy(alpha = 0.58f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.10f),
+                    focusedTextColor = OffWhiteText,
+                    unfocusedTextColor = OffWhiteText
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(122.dp),
-                cornerRadius = 12.dp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (isCurrent) palette.primaryAccent else OffWhiteText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = SoftGrayText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                    .padding(horizontal = 18.dp, vertical = 6.dp)
+                    .testTag("home_search_input")
             )
         }
-    }
-}
 
-@Composable
-private fun AlbumCompactCard(
-    album: Album,
-    glassIntensity: GlassIntensity,
-    onClick: () -> Unit
-) {
-    LiquidGlassSurface(
-        glassIntensity = glassIntensity,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier
-            .width(142.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            AetherArtworkImage(
-                artworkPath = album.artworkPath,
-                artworkUri = album.artworkUri,
-                contentDescription = album.name,
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item {
+                FilterChip(
+                    selected = true,
+                    onClick = { onSearchQueryChange("") },
+                    label = { Text("Songs") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.primaryAccent,
+                        selectedLabelColor = Color(0xFF071018),
+                        containerColor = AnthraciteSurface.copy(alpha = 0.58f),
+                        labelColor = SoftGrayText
+                    ),
+                    modifier = Modifier.testTag("home_category_songs")
+                )
+            }
+            val categories = listOf(
+                "Playlists" to 3,
+                "Artists" to 2,
+                "Albums" to 1,
+                "Folders" to 5
+            )
+            itemsIndexed(categories) { _, category ->
+                FilterChip(
+                    selected = false,
+                    onClick = { onOpenLibraryTab(category.second) },
+                    label = { Text(category.first) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = AnthraciteSurface.copy(alpha = 0.58f),
+                        labelColor = SoftGrayText
+                    )
+                )
+            }
+        }
+
+        if (!hasAudioPermission) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(122.dp),
-                cornerRadius = 12.dp
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = album.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = OffWhiteText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = album.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = SoftGrayText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Autorisation audio requise",
+                    color = OffWhiteText,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "Autorisez l'accès aux fichiers audio pour afficher les morceaux de votre téléphone.",
+                    color = SoftGrayText,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                androidx.compose.material3.Button(onClick = onRequestAudioPermission) {
+                    Text("Autoriser l'accès")
+                }
+            }
+        } else if (visibleTracks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (searchQuery.isBlank()) "Aucun morceau disponible" else "Aucun résultat",
+                    color = SoftGrayText,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("home_tracks_list"),
+                contentPadding = PaddingValues(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = 4.dp,
+                    bottom = bottomPadding
+                ),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                itemsIndexed(visibleTracks, key = { _, track -> track.id }) { index, track ->
+                    TrackRowItem(
+                        track = track,
+                        isCurrent = track.id == currentTrackId,
+                        isPlaying = isPlaying,
+                        onClick = { onPlayTracks(visibleTracks, index) },
+                        onToggleFavorite = { onToggleFavorite(track) },
+                        onPlayNext = { onPlayNext(track) },
+                        onAddToQueue = { onAddToQueue(track) },
+                        onAddToPlaylist = { onAddToPlaylistClick(track) },
+                        onEditArtwork = { onEditArtwork(track) }
+                    )
+                }
+            }
         }
     }
 }
