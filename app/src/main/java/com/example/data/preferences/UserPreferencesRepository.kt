@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.core.model.LibrarySortOption
 import com.example.core.model.RepeatModeOption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -47,6 +48,7 @@ data class UserPreferences(
     val lastPositionMs: Long = 0L,
     val lastQueueIds: List<Long> = emptyList(),
     val lastScanTimestampMs: Long = 0L,
+    val librarySortOption: LibrarySortOption = LibrarySortOption.DATE_ADDED,
     val hasCompletedOnboarding: Boolean = false
 )
 
@@ -71,6 +73,7 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_POSITION_MS = longPreferencesKey("last_position_ms")
         val LAST_QUEUE_IDS = stringPreferencesKey("last_queue_ids")
         val LAST_SCAN_MS = longPreferencesKey("last_scan_ms")
+        val LIBRARY_SORT_OPTION = stringPreferencesKey("library_sort_option")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -102,6 +105,9 @@ class UserPreferencesRepository(private val context: Context) {
                 ?.mapNotNull { it.toLongOrNull() }
                 ?: emptyList(),
             lastScanTimestampMs = prefs[Keys.LAST_SCAN_MS] ?: 0L,
+            librarySortOption = prefs[Keys.LIBRARY_SORT_OPTION]?.let {
+                runCatching { LibrarySortOption.valueOf(it) }.getOrNull()
+            } ?: LibrarySortOption.DATE_ADDED,
             hasCompletedOnboarding = prefs[Keys.ONBOARDING_COMPLETED] ?: false
         )
     }
@@ -175,6 +181,10 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.LAST_POSITION_MS] = positionMs
             prefs[Keys.LAST_QUEUE_IDS] = queueIds.take(250).joinToString(",")
         }
+    }
+
+    suspend fun setLibrarySortOption(option: LibrarySortOption) {
+        context.dataStore.edit { it[Keys.LIBRARY_SORT_OPTION] = option.name }
     }
 
     suspend fun setLastScanTimestamp(timestampMs: Long) {
