@@ -169,7 +169,7 @@ fun HomeScreen(
 
             IconButton(
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     searchVisible = !searchVisible
                     if (!searchVisible) onSearchQueryChange("")
                 },
@@ -188,7 +188,7 @@ fun HomeScreen(
 
             Box {
                 IconButton(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); sortMenuOpen = true },
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); sortMenuOpen = true },
                     modifier = Modifier
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
@@ -224,7 +224,7 @@ fun HomeScreen(
             }
 
             IconButton(
-                onClick = { haptic.performHapticFeedback(HapticFeedbackType.ContextClick); onOpenSettings() },
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenSettings() },
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
