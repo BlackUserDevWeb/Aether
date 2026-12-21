@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,6 +101,7 @@ import com.example.ui.theme.OffWhiteText
 import com.example.ui.theme.SoftGrayText
 import com.example.ui.theme.SubtleViolet
 import com.example.ui.viewmodel.AetherViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class MainTab(val label: String, val icon: ImageVector) {
@@ -130,6 +132,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AetherRootApp(viewModel: AetherViewModel) {
     val context = LocalContext.current
+    var showLaunchSplash by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(2500)
+        showLaunchSplash = false
+    }
     val onboardingDone by viewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
@@ -228,7 +235,9 @@ fun AetherRootApp(viewModel: AetherViewModel) {
         secondaryAccent = GlacierBlue,
         tertiaryAccent = SubtleViolet
     ) {
-        when (onboardingDone) {
+        if (showLaunchSplash) {
+            LaunchSplashScreen()
+        } else when (onboardingDone) {
             null -> {
                 Box(
                     modifier = Modifier
