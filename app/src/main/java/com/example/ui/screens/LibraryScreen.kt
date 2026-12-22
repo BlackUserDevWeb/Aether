@@ -286,7 +286,7 @@ fun LibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            items(albums, key = { it.albumId }) { album ->
+                            items(albums, key = { "${it.albumId}:${it.name}" }) { album ->
                                 LiquidGlassSurface(
                                     glassIntensity = glassIntensity,
                                     modifier = Modifier
@@ -583,7 +583,7 @@ private fun LibraryDrillDownView(
 ) {
     val palette = LocalAetherPalette.current
     val tracks: List<Track> = when (drillDown) {
-        is LibraryDrillDown.AlbumDetail -> allTracks.filter { it.albumId == drillDown.album.albumId }
+        is LibraryDrillDown.AlbumDetail -> allTracks.filter { it.albumId == drillDown.album.albumId && it.album == drillDown.album.name }
         is LibraryDrillDown.ArtistDetail -> allTracks.filter { it.artist == drillDown.artist.name }
         is LibraryDrillDown.FolderDetail -> allTracks.filter { (File(it.filePath).parent ?: it.folderName) == drillDown.folder.folderPath }
         is LibraryDrillDown.PlaylistDetail -> {
