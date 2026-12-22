@@ -338,6 +338,12 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             playlists = playlists,
                                             albums = albums,
                                             artists = artists,
+                                            favorites = favorites,
+                                            folders = folders,
+                                            selectedCategory = librarySubTab,
+                                            drillDown = libraryDrillDown,
+                                            onDrillDownChange = { libraryDrillDown = it },
+                                            observePlaylistTracks = viewModel::observePlaylistTracks,
                                             searchQuery = searchQuery,
                                             isScanning = isScanning,
                                             currentTrackId = playbackState.currentTrack?.id,
@@ -360,16 +366,16 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onAddToPlaylistClick = { trackForPlaylistDialog = it },
                                             onEditArtwork = { trackForArtworkEditor = it },
                                             onCreatePlaylist = viewModel::createPlaylist,
+                                            onDeletePlaylist = viewModel::deletePlaylist,
+                                            onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
                                             onOpenPlaylist = { playlist ->
                                                 librarySubTab = 3
                                                 libraryDrillDown = LibraryDrillDown.PlaylistDetail(playlist)
-                                                selectedTab = MainTab.LIBRARY
                                             },
                                             onOpenStats = { overlay = OverlayDestination.Stats },
                                             onOpenLibraryTab = { idx ->
                                                 librarySubTab = idx
                                                 libraryDrillDown = LibraryDrillDown.None
-                                                selectedTab = MainTab.LIBRARY
                                             },
                                             bottomPadding = bottomContentPadding
                                         )
