@@ -276,37 +276,27 @@ fun AetherTopNavigationHeader(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(palette.primaryAccent.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_aether_foreground),
-                        contentDescription = "Aether",
-                        modifier = Modifier.size(24.dp)
+                        contentDescription = "Aether Music",
+                        modifier = Modifier.size(27.dp)
                     )
                 }
-
-                Spacer(modifier = Modifier.width(2.dp))
-
-                TopSegmentTab(
-                    label = "Accueil",
-                    selected = selectedTab == MainTab.HOME && !isStatsOpen,
-                    accentColor = palette.primaryAccent,
-                    onClick = { onSelectTab(MainTab.HOME) },
-                    testTag = "top_nav_home"
-                )
-                TopSegmentTab(
-                    label = "Bibliothèque",
-                    selected = selectedTab == MainTab.LIBRARY && !isStatsOpen,
-                    accentColor = palette.primaryAccent,
-                    onClick = { onSelectTab(MainTab.LIBRARY) },
-                    testTag = "top_nav_library"
+                Text(
+                    text = "AETHER MUSIC",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = OffWhiteText,
+                    maxLines = 1
                 )
             }
 
