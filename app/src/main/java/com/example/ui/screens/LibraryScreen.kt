@@ -116,6 +116,7 @@ fun LibraryScreen(
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
     bottomPadding: Dp,
+    showChrome: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
@@ -163,6 +164,7 @@ fun LibraryScreen(
                 return@Column
             }
 
+            if (showChrome) {
             // Header
             Row(
                 modifier = Modifier
@@ -249,6 +251,8 @@ fun LibraryScreen(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+
+            }
 
             when (selectedTab) {
                 0 -> TrackListSection(
