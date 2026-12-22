@@ -165,7 +165,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.width(9.dp))
             Text(
-                text = "AETHER",
+                text = "AETHER MUSIC",
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.Bold,
@@ -409,7 +409,7 @@ fun HomeScreen(
                 onRemoveFromPlaylist = onRemoveFromPlaylist,
                 bottomPadding = bottomPadding,
                 showChrome = false,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.weight(1f).fillMaxWidth()
             )
         }
     }
