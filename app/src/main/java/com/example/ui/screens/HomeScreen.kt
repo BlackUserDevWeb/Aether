@@ -58,10 +58,12 @@ import com.example.R
 import com.example.core.model.Album
 import com.example.core.model.Artist
 import com.example.core.model.LibrarySortOption
+import com.example.core.model.FolderGroup
 import com.example.core.model.Playlist
 import com.example.core.model.Track
 import com.example.data.preferences.GlassIntensity
 import com.example.ui.components.TrackRowItem
+import kotlinx.coroutines.flow.Flow
 import com.example.ui.theme.AnthraciteSurface
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.LocalAetherPalette
@@ -78,6 +80,12 @@ fun HomeScreen(
     playlists: List<Playlist>,
     albums: List<Album>,
     artists: List<Artist>,
+    favorites: List<Track>,
+    folders: List<FolderGroup>,
+    selectedCategory: Int,
+    drillDown: LibraryDrillDown,
+    onDrillDownChange: (LibraryDrillDown) -> Unit,
+    observePlaylistTracks: (Long) -> Flow<List<Track>>,
     searchQuery: String,
     isScanning: Boolean,
     currentTrackId: Long?,
@@ -95,6 +103,8 @@ fun HomeScreen(
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
     onCreatePlaylist: (String) -> Unit,
+    onDeletePlaylist: (Long) -> Unit,
+    onRemoveFromPlaylist: (Long, Long) -> Unit,
     onOpenPlaylist: (Playlist) -> Unit,
     onOpenStats: () -> Unit,
     onOpenLibraryTab: (Int) -> Unit,
@@ -272,8 +282,8 @@ fun HomeScreen(
         ) {
             item {
                 FilterChip(
-                    selected = true,
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSearchQueryChange("") },
+                    selected = selectedCategory == 0,
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenLibraryTab(0); onSearchQueryChange("") },
                     label = { Text("Songs") },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = palette.primaryAccent,
@@ -288,11 +298,12 @@ fun HomeScreen(
                 "Playlists" to 3,
                 "Artists" to 2,
                 "Albums" to 1,
+                "Favorites" to 4,
                 "Folders" to 5
             )
             itemsIndexed(categories) { _, category ->
                 FilterChip(
-                    selected = false,
+                    selected = selectedCategory == category.second,
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenLibraryTab(category.second) },
                     label = { Text(category.first) },
                     colors = FilterChipDefaults.filterChipColors(
@@ -325,46 +336,81 @@ fun HomeScreen(
                     Text("Autoriser l'accès")
                 }
             }
-        } else if (visibleTracks.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (searchQuery.isBlank()) "Aucun morceau disponible" else "Aucun résultat",
-                    color = SoftGrayText,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("home_tracks_list"),
-                contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = 14.dp,
-                    top = 4.dp,
-                    bottom = bottomPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                itemsIndexed(visibleTracks, key = { _, track -> track.id }) { index, track ->
-                    TrackRowItem(
-                        track = track,
-                        isCurrent = track.id == currentTrackId,
-                        isPlaying = isPlaying,
-                        onClick = { onPlayTracks(visibleTracks, index) },
-                        onToggleFavorite = { onToggleFavorite(track) },
-                        onPlayNext = { onPlayNext(track) },
-                        onAddToQueue = { onAddToQueue(track) },
-                        onAddToPlaylist = { onAddToPlaylistClick(track) },
-                        onEditArtwork = { onEditArtwork(track) }
+        } else if (selectedCategory == 0) {
+            if (visibleTracks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (searchQuery.isBlank()) "Aucun morceau disponible" else "Aucun résultat",
+                        color = SoftGrayText,
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("home_tracks_list"),
+                    contentPadding = PaddingValues(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = 4.dp,
+                        bottom = bottomPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    itemsIndexed(visibleTracks, key = { _, track -> track.id }) { index, track ->
+                        TrackRowItem(
+                            track = track,
+                            isCurrent = track.id == currentTrackId,
+                            isPlaying = isPlaying,
+                            onClick = { onPlayTracks(visibleTracks, index) },
+                            onToggleFavorite = { onToggleFavorite(track) },
+                            onPlayNext = { onPlayNext(track) },
+                            onAddToQueue = { onAddToQueue(track) },
+                            onAddToPlaylist = { onAddToPlaylistClick(track) },
+                            onEditArtwork = { onEditArtwork(track) }
+                        )
+                    }
+                }
             }
+        } else {
+            LibraryScreen(
+                selectedTab = selectedCategory,
+                onSelectTab = onOpenLibraryTab,
+                drillDown = drillDown,
+                onDrillDownChange = onDrillDownChange,
+                allTracks = allTracks,
+                favorites = favorites,
+                albums = albums,
+                artists = artists,
+                playlists = playlists,
+                folders = folders,
+                sortOption = sortOption,
+                isScanning = isScanning,
+                currentTrackId = currentTrackId,
+                isPlaying = isPlaying,
+                glassIntensity = glassIntensity,
+                observePlaylistTracks = observePlaylistTracks,
+                onSortOptionChange = onSortOptionChange,
+                onScanLibrary = onScanLibrary,
+                onPlayTracks = onPlayTracks,
+                onToggleFavorite = onToggleFavorite,
+                onPlayNext = onPlayNext,
+                onAddToQueue = onAddToQueue,
+                onAddToPlaylistClick = onAddToPlaylistClick,
+                onEditArtwork = onEditArtwork,
+                onCreatePlaylist = onCreatePlaylist,
+                onDeletePlaylist = onDeletePlaylist,
+                onRemoveFromPlaylist = onRemoveFromPlaylist,
+                bottomPadding = bottomPadding,
+                showChrome = false,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
