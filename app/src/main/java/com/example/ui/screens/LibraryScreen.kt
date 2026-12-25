@@ -442,7 +442,8 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onEditArtwork = onEditArtwork
+                    onEditArtwork = onEditArtwork,
+                    onDeleteTrack = onDeleteTrack
                 )
 
                 5 -> {
