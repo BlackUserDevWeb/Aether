@@ -336,51 +336,7 @@ fun LyricsScreen(
                     }
 
                     is LyricsSyncState.Unavailable -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(ObsidianBlack.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LiquidGlassSurface(glassIntensity = glassIntensity, modifier = Modifier.fillMaxWidth()) {
-                                Column(
-                                    modifier = Modifier.padding(22.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Text(
-                                        text = "Paroles indisponibles",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = OffWhiteText
-                                    )
-                                    Text(
-                                        text = lyricsState.reason,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = SoftGrayText
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        OutlinedButton(onClick = onRefreshLyrics) {
-                                            Text("Réessayer")
-                                        }
-                                        if (!lyricsState.externalGeniusUrl.isNullOrBlank()) {
-                                            Button(
-                                                onClick = {
-                                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(lyricsState.externalGeniusUrl))
-                                                    context.startActivity(intent)
-                                                },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = palette.primaryAccent,
-                                                    contentColor = ObsidianBlack
-                                                )
-                                            ) {
-                                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Voir sur Genius")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        Spacer(modifier = Modifier.fillMaxSize())
                     }
 
                     is LyricsSyncState.Available -> {
@@ -562,6 +518,61 @@ fun LyricsScreen(
                             tint = ObsidianBlack,
                             modifier = Modifier.size(30.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        if (lyricsState is LyricsSyncState.Unavailable) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(ObsidianBlack.copy(alpha = 0.18f))
+                        .clickable(onClick = {})
+                )
+                LiquidGlassSurface(
+                    glassIntensity = glassIntensity,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Paroles indisponibles",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = OffWhiteText
+                        )
+                        Text(
+                            text = lyricsState.reason,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = SoftGrayText
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(onClick = onRefreshLyrics) {
+                                Text("Réessayer")
+                            }
+                            if (!lyricsState.externalGeniusUrl.isNullOrBlank()) {
+                                Button(
+                                    onClick = {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(lyricsState.externalGeniusUrl))
+                                        context.startActivity(intent)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.primaryAccent,
+                                        contentColor = ObsidianBlack
+                                    )
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Voir sur Genius")
+                                }
+                            }
+                        }
                     }
                 }
             }
