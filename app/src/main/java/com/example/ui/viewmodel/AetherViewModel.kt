@@ -364,6 +364,7 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
                     if (playbackState.value.currentTrack?.id == track.id) {
                         playbackController.refreshDynamicColors()
                     }
+                    scanLibrary()
                     _statusMessage.value = "Métadonnées du fichier audio mises à jour"
                 }
                 .onFailure { error ->
