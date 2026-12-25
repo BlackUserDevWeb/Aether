@@ -94,38 +94,6 @@ fun ShareScreen(
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isRendering by remember { mutableStateOf(false) }
 
-    val lyricsContent = (lyricsState as? LyricsSyncState.Available)?.content
-    val redistributionAllowed = lyricsContent?.redistributionAllowed == true
-    val availableLines = remember(lyricsContent) {
-        if (lyricsContent == null || !lyricsContent.redistributionAllowed) emptyList()
-        else if (lyricsContent.isSynchronized && lyricsContent.lines.isNotEmpty()) {
-            lyricsContent.lines.map { it.text }
-        } else {
-            lyricsContent.plainText.lines().filter { it.isNotBlank() }
-        }
-    }
-
-    val selectedIndices = remember(track?.id, initialQuote) {
-        mutableStateListOf<Int>().apply {
-            if (!initialQuote.isNullOrBlank() && availableLines.isNotEmpty()) {
-                val quoteLines = initialQuote.lines()
-                quoteLines.forEach { ql ->
-                    val idx = availableLines.indexOf(ql)
-                    if (idx >= 0 && idx !in this) add(idx)
-                }
-            }
-        }
-    }
-
-    val activeQuote: String? = remember(selectedIndices.toList(), availableLines, initialQuote, redistributionAllowed) {
-        if (!redistributionAllowed) null
-        else if (selectedIndices.isNotEmpty()) {
-            selectedIndices.sorted().mapNotNull { availableLines.getOrNull(it) }.joinToString("\n")
-        } else {
-            initialQuote?.takeIf { it.isNotBlank() }
-        }
-    }
-
     LaunchedEffect(track?.id, track?.artworkPath, format, activeQuote) {
         if (track != null) {
             isRendering = true
@@ -133,7 +101,7 @@ fun ShareScreen(
                 context = context,
                 track = track,
                 colors = colors,
-                quoteText = activeQuote,
+                quoteText = null,
                 format = format
             )
             isRendering = false
@@ -267,122 +235,6 @@ fun ShareScreen(
                 }
             }
 
-            // High-Contrast Glass Quote Picker (License-aware)
-            if (lyricsContent != null && !redistributionAllowed) {
-                LiquidGlassSurface(
-                    glassIntensity = glassIntensity,
-                    overrideAlpha = 0.90f,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "La licence du fournisseur (${lyricsContent.provider}) n'autorise pas l'exportation graphique des paroles. Le visuel partage uniquement le titre et la pochette.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = OffWhiteText.copy(alpha = 0.85f),
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            } else if (availableLines.isNotEmpty()) {
-                LiquidGlassSurface(
-                    glassIntensity = glassIntensity,
-                    overrideAlpha = 0.90f,
-                    highlighted = selectedIndices.isNotEmpty(),
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Extraire une citation",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = OffWhiteText
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = palette.primaryAccent.copy(alpha = 0.18f),
-                                border = BorderStroke(1.dp, palette.primaryAccent.copy(alpha = 0.45f))
-                            ) {
-                                Text(
-                                    text = "${selectedIndices.size}/4 ligne(s)",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = OffWhiteText,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 320.dp)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            availableLines.take(100).forEachIndexed { idx, lineText ->
-                                val isSelected = idx in selectedIndices
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isSelected) {
-                                        palette.primaryAccent.copy(alpha = 0.24f)
-                                    } else {
-                                        Color.White.copy(alpha = 0.05f)
-                                    },
-                                    border = BorderStroke(
-                                        width = 1.dp,
-                                        color = if (isSelected) {
-                                            palette.primaryAccent
-                                        } else {
-                                            Color.White.copy(alpha = 0.08f)
-                                        }
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            if (idx in selectedIndices) {
-                                                selectedIndices.remove(idx)
-                                            } else if (selectedIndices.size < 4) {
-                                                selectedIndices.add(idx)
-                                            }
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = lineText,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                                            ),
-                                            color = OffWhiteText,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (isSelected) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Icon(
-                                                imageVector = Icons.Rounded.CheckCircle,
-                                                contentDescription = "Sélectionnée",
-                                                tint = palette.primaryAccent,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
