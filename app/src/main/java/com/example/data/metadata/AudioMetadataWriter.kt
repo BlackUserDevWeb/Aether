@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
+import org.jaudiotagger.tag.TagOptionSingleton
 
 object AudioMetadataWriter {
     suspend fun update(
@@ -32,6 +33,7 @@ object AudioMetadataWriter {
             } ?: error("Impossible de lire le fichier audio.")
 
             original.copyTo(edited, overwrite = true)
+            TagOptionSingleton.getInstance().setAndroid(true)
             val audioFile = AudioFileIO.read(edited)
             val tag = audioFile.getTagOrCreateAndSetDefault()
 
