@@ -44,7 +44,8 @@ data class TrackMetadataEdit(
     val album: String,
     val genre: String,
     val year: String,
-    val trackNumber: String
+    val trackNumber: String,
+    val artworkUri: String? = null
 )
 
 data class Album(
