@@ -94,7 +94,7 @@ fun ShareScreen(
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isRendering by remember { mutableStateOf(false) }
 
-    LaunchedEffect(track?.id, track?.artworkPath, format, activeQuote) {
+    LaunchedEffect(track?.id, track?.artworkPath, colors) {
         if (track != null) {
             isRendering = true
             previewBitmap = ShareCardGenerator.generateCardBitmap(
@@ -140,22 +140,6 @@ fun ShareScreen(
                 return@Column
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ShareCardFormat.entries.forEach { itemFormat ->
-                    FilterChip(
-                        selected = format == itemFormat,
-                        onClick = { format = itemFormat },
-                        label = { Text(itemFormat.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.primaryAccent.copy(alpha = 0.24f),
-                            selectedLabelColor = OffWhiteText,
-                            containerColor = AnthraciteSurface.copy(alpha = 0.85f),
-                            labelColor = SoftGrayText
-                        )
-                    )
-                }
-            }
-
             // Live Card Preview
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -166,7 +150,7 @@ fun ShareScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.78f)
-                            .aspectRatio(if (format == ShareCardFormat.SQUARE) 1f else 9f / 16f),
+                            .aspectRatio(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = palette.primaryAccent)
@@ -177,7 +161,7 @@ fun ShareScreen(
                         contentDescription = "Aperçu de la carte de partage",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .fillMaxWidth(if (format == ShareCardFormat.SQUARE) 0.85f else 0.62f)
+                            .fillMaxWidth(0.85f)
                             .clip(RoundedCornerShape(22.dp))
                     )
                 }
