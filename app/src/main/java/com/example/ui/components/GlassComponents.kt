@@ -643,6 +643,10 @@ private fun TrackMetadataEditorDialog(
     var genre by remember(track.id) { mutableStateOf("") }
     var year by remember(track.id) { mutableStateOf(track.year.takeIf { it > 0 }?.toString().orEmpty()) }
     var trackNumber by remember(track.id) { mutableStateOf(track.trackNumber.takeIf { it > 0 }?.toString().orEmpty()) }
+    var artworkUri by remember(track.id) { mutableStateOf<String?>(null) }
+    val artworkPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> artworkUri = uri?.toString() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -658,6 +662,18 @@ private fun TrackMetadataEditorDialog(
                 OutlinedTextField(genre, { genre = it }, label = { Text("Genre") }, singleLine = true)
                 OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Année") }, singleLine = true)
                 OutlinedTextField(trackNumber, { trackNumber = it.filter(Char::isDigit).take(3) }, label = { Text("Numéro de piste") }, singleLine = true)
+                OutlinedButton(
+                    onClick = {
+                        artworkPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Image, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (artworkUri == null) "Remplacer la pochette intégrée" else "Nouvelle pochette sélectionnée")
+                }
             }
         },
         confirmButton = {
@@ -671,7 +687,8 @@ private fun TrackMetadataEditorDialog(
                             album = album,
                             genre = genre,
                             year = year,
-                            trackNumber = trackNumber
+                            trackNumber = trackNumber,
+                            artworkUri = artworkUri
                         )
                     )
                 }
