@@ -70,6 +70,7 @@ class PlaybackController(
 
     private val trackCache = mutableMapOf<Long, Track>()
     private var originalQueue: List<Track> = emptyList()
+    private var manualShuffleEnabled: Boolean = false
 
     init {
         scope.launch {
@@ -217,7 +218,8 @@ class PlaybackController(
 
     fun toggleShuffle() {
         val controller = mediaController ?: return
-        val next = !controller.shuffleModeEnabled
+        val next = !manualShuffleEnabled
+        manualShuffleEnabled = next
         val currentIndex = controller.currentMediaItemIndex
         val currentPosition = controller.currentPosition.coerceAtLeast(0L)
         val wasPlaying = controller.isPlaying
@@ -238,7 +240,6 @@ class PlaybackController(
             controller.prepare()
             if (wasPlaying) controller.play()
         }
-        controller.shuffleModeEnabled = false
         _state.update { it.copy(shuffleEnabled = next) }
         syncFullState()
         scope.launch { preferencesRepository.setShuffleEnabled(next) }
@@ -353,7 +354,7 @@ class PlaybackController(
         }
 
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-            _state.update { it.copy(shuffleEnabled = shuffleModeEnabled) }
+            _state.update { it.copy(shuffleEnabled = manualShuffleEnabled) }
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
@@ -399,7 +400,7 @@ class PlaybackController(
                 isPlaying = controller.isPlaying,
                 positionMs = controller.currentPosition.coerceAtLeast(0L),
                 durationMs = controller.duration.coerceAtLeast(track?.durationMs ?: 0L),
-                shuffleEnabled = controller.shuffleModeEnabled,
+                shuffleEnabled = manualShuffleEnabled,
                 repeatMode = repeatOption
             )
         }
