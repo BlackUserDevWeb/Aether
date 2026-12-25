@@ -119,6 +119,7 @@ fun LibraryScreen(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit = {},
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
@@ -162,6 +163,7 @@ fun LibraryScreen(
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
                     onEditArtwork = onEditArtwork,
+                    onDeleteTrack = onDeleteTrack,
                     onDeletePlaylist = {
                         onDeletePlaylist(it)
                         onDrillDownChange(LibraryDrillDown.None)
@@ -273,7 +275,8 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onEditArtwork = onEditArtwork
+                    onEditArtwork = onEditArtwork,
+                    onDeleteTrack = onDeleteTrack
                 )
 
                 1 -> {
@@ -513,7 +516,8 @@ private fun TrackListSection(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
-    onEditArtwork: (Track) -> Unit
+    onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit
 ) {
     val palette = LocalAetherPalette.current
     if (tracks.isEmpty()) {
@@ -579,7 +583,8 @@ private fun TrackListSection(
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylistClick(track) },
-                    onEditArtwork = { onEditArtwork(track) }
+                    onEditArtwork = { onEditArtwork(track) },
+                    onDeleteTrack = { onDeleteTrack(track) }
                 )
             }
         }
@@ -641,6 +646,7 @@ private fun LibraryDrillDownView(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit
 ) {
@@ -743,7 +749,8 @@ private fun LibraryDrillDownView(
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onAddToPlaylist = { onAddToPlaylistClick(track) },
-                                onEditArtwork = { onEditArtwork(track) }
+                                onEditArtwork = { onEditArtwork(track) },
+                                onDeleteTrack = { onDeleteTrack(track) }
                             )
                         }
                         if (drillDown is LibraryDrillDown.PlaylistDetail) {
