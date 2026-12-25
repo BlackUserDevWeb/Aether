@@ -16,8 +16,10 @@ import com.example.core.model.TopAlbumStat
 import com.example.core.model.TopArtistStat
 import com.example.core.model.TopTrackStat
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.artwork.ArtworkLookupResult
 import com.example.data.lyrics.LyricsSyncState
+import com.example.data.metadata.AudioMetadataWriter
 import com.example.data.preferences.AccentPreset
 import com.example.data.preferences.GlassIntensity
 import com.example.data.preferences.UserPreferences
@@ -345,6 +347,29 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateStatsPeriod(period: StatsPeriod) {
         _statsPeriod.value = period
+    }
+
+    fun saveTrackMetadata(track: Track, metadata: TrackMetadataEdit) {
+        viewModelScope.launch {
+            AudioMetadataWriter.update(getApplication<Application>(), track, metadata)
+                .onSuccess {
+                    libraryRepo.updateTrackMetadata(
+                        trackId = track.id,
+                        title = metadata.title.trim().ifBlank { track.title },
+                        artist = metadata.artist.trim().ifBlank { track.artist },
+                        album = metadata.album.trim().ifBlank { track.album },
+                        year = metadata.year.toIntOrNull() ?: 0,
+                        trackNumber = metadata.trackNumber.toIntOrNull() ?: 0
+                    )
+                    if (playbackState.value.currentTrack?.id == track.id) {
+                        playbackController.refreshDynamicColors()
+                    }
+                    _statusMessage.value = "Métadonnées du fichier audio mises à jour"
+                }
+                .onFailure { error ->
+                    _statusMessage.value = "Échec de l'édition des métadonnées : ${error.message ?: "format non pris en charge"}"
+                }
+        }
     }
 
     fun toggleFavorite(track: Track) {
