@@ -399,6 +399,8 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onAddToQueue = viewModel.playbackController::addToQueue,
                                             onAddToPlaylistClick = { trackForPlaylistDialog = it },
                                             onEditArtwork = { trackForArtworkEditor = it },
+                                            onDeleteTrack = requestDeleteTrack,
+                                            onDeleteTrack = requestDeleteTrack,
                                             onCreatePlaylist = viewModel::createPlaylist,
                                             onDeletePlaylist = viewModel::deletePlaylist,
                                             onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
