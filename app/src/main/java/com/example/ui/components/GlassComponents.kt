@@ -436,10 +436,12 @@ fun TrackRowItem(
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onEditArtwork: () -> Unit,
+    onDeleteTrack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
     var menuExpanded by remember { mutableStateOf(false) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier
@@ -556,6 +558,16 @@ fun TrackRowItem(
                     }
                 )
                 DropdownMenuItem(
+                    text = { Text("Supprimer définitivement", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        showDeleteConfirmation = true
+                    }
+                )
+                DropdownMenuItem(
                     text = { Text("Modifier la pochette", color = OffWhiteText) },
                     leadingIcon = {
                         Icon(Icons.Rounded.Image, contentDescription = null, tint = palette.primaryAccent)
@@ -567,6 +579,29 @@ fun TrackRowItem(
                 )
             }
         }
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Supprimer le fichier audio ?") },
+            text = {
+                Text("« ${track.title} » sera supprimé définitivement du téléphone. Cette action est irréversible.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteConfirmation = false
+                    onDeleteTrack()
+                }) {
+                    Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirmation = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
     }
 }
 
