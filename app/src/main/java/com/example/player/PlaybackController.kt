@@ -92,6 +92,7 @@ class PlaybackController(
                     .buildAsync()
                     .await()
                 mediaController = controller
+                manualShuffleEnabled = preferencesRepository.getSnapshot().shuffleEnabled
                 controller.addListener(playerListener)
                 syncFullState()
                 if (controller.mediaItemCount == 0) {
@@ -114,8 +115,12 @@ class PlaybackController(
         if (tracks.isEmpty()) return
         originalQueue = tracks.toList()
         val startIndex = tracks.indexOfFirst { it.id == prefs.lastTrackId }.coerceAtLeast(0)
+        manualShuffleEnabled = prefs.shuffleEnabled
+        val orderedTracks = if (manualShuffleEnabled) {
+            tracks.take(startIndex + 1) + tracks.drop(startIndex + 1).shuffled()
+        } else tracks
         val controller = mediaController ?: return
-        controller.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, prefs.lastPositionMs)
+        controller.setMediaItems(orderedTracks.map { it.toMediaItem() }, startIndex, prefs.lastPositionMs)
         controller.prepare()
         syncFullState()
     }
@@ -126,7 +131,10 @@ class PlaybackController(
         tracks.forEach { trackCache[it.id] = it }
         originalQueue = tracks.toList()
         val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
-        controller.setMediaItems(tracks.map { it.toMediaItem() }, safeIndex, 0L)
+        val orderedTracks = if (manualShuffleEnabled) {
+            tracks.take(safeIndex + 1) + tracks.drop(safeIndex + 1).shuffled()
+        } else tracks
+        controller.setMediaItems(orderedTracks.map { it.toMediaItem() }, safeIndex, 0L)
         controller.prepare()
         controller.play()
         syncFullState()
