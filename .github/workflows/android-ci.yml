@@ -1,12 +1,10 @@
 name: Android CI
 
 on:
-  push:
-    branches:
-      - feature/player-library-improvements
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
