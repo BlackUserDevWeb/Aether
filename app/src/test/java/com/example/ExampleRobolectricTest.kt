@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], application = AetherApplication::class)
+@Config(sdk = [35], application = AetherApplication::class)
 class ExampleRobolectricTest {
 
     private lateinit var context: Context
