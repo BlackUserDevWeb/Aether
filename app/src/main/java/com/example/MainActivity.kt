@@ -74,6 +74,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.preferences.AccentPreset
 import com.example.data.preferences.GlassIntensity
 import com.example.player.PlaybackUiState
@@ -219,6 +220,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
     var overlay by remember { mutableStateOf<OverlayDestination>(OverlayDestination.None) }
     var trackForPlaylistDialog by remember { mutableStateOf<Track?>(null) }
     var trackForArtworkEditor by remember { mutableStateOf<Track?>(null) }
+    var pendingMetadataEdit by remember { mutableStateOf<Pair<Track, TrackMetadataEdit>?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
@@ -229,6 +231,30 @@ fun AetherRootApp(viewModel: AetherViewModel) {
             viewModel.scanLibrary()
         }
     }
+    val metadataWriteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingMetadataEdit
+        pendingMetadataEdit = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            viewModel.saveTrackMetadata(pending.first, pending.second)
+        }
+    }
+    val requestMetadataEdit: (Track, TrackMetadataEdit) -> Unit = { track, metadata ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pendingMetadataEdit = track to metadata
+            val request = android.provider.MediaStore.createWriteRequest(
+                context.contentResolver,
+                listOf(android.net.Uri.parse(track.contentUri))
+            )
+            metadataWriteLauncher.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(request.intentSender).build()
+            )
+        } else {
+            viewModel.saveTrackMetadata(track, metadata)
+        }
+    }
+
     val requestDeleteTrack: (Track) -> Unit = { track ->
         val trackUri = android.net.Uri.parse(track.contentUri)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -400,6 +426,8 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onAddToPlaylistClick = { trackForPlaylistDialog = it },
                                             onEditArtwork = { trackForArtworkEditor = it },
                                             onDeleteTrack = requestDeleteTrack,
+                                            onEditMetadata = requestMetadataEdit,
+                                            onEditMetadata = requestMetadataEdit,
                                             onDeleteTrack = requestDeleteTrack,
                                             onCreatePlaylist = viewModel::createPlaylist,
                                             onDeletePlaylist = viewModel::deletePlaylist,
