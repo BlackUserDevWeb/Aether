@@ -74,6 +74,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.preferences.AccentPreset
 import com.example.data.preferences.GlassIntensity
 import com.example.player.PlaybackUiState
@@ -219,9 +220,68 @@ fun AetherRootApp(viewModel: AetherViewModel) {
     var overlay by remember { mutableStateOf<OverlayDestination>(OverlayDestination.None) }
     var trackForPlaylistDialog by remember { mutableStateOf<Track?>(null) }
     var trackForArtworkEditor by remember { mutableStateOf<Track?>(null) }
+    var pendingMetadataEdit by remember { mutableStateOf<Pair<Track, TrackMetadataEdit>?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
+    val deleteTrackLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            viewModel.scanLibrary()
+        }
+    }
+    val metadataWriteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingMetadataEdit
+        pendingMetadataEdit = null
+        if (result.resultCode == android.app.Activity.RESULT_OK && pending != null) {
+            viewModel.saveTrackMetadata(pending.first, pending.second)
+        }
+    }
+    val requestMetadataEdit: (Track, TrackMetadataEdit) -> Unit = { track, metadata ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            pendingMetadataEdit = track to metadata
+            val request = android.provider.MediaStore.createWriteRequest(
+                context.contentResolver,
+                listOf(android.net.Uri.parse(track.contentUri))
+            )
+            metadataWriteLauncher.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(request.intentSender).build()
+            )
+        } else {
+            viewModel.saveTrackMetadata(track, metadata)
+        }
+    }
+
+    val requestDeleteTrack: (Track) -> Unit = { track ->
+        val trackUri = android.net.Uri.parse(track.contentUri)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val request = android.provider.MediaStore.createDeleteRequest(
+                context.contentResolver,
+                listOf(trackUri)
+            )
+            deleteTrackLauncher.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(request.intentSender).build()
+            )
+        } else {
+            try {
+                val deleted = context.contentResolver.delete(trackUri, null, null)
+                if (deleted > 0) viewModel.scanLibrary()
+            } catch (recoverable: android.app.RecoverableSecurityException) {
+                deleteTrackLauncher.launch(
+                    androidx.activity.result.IntentSenderRequest.Builder(
+                        recoverable.userAction.actionIntent.intentSender
+                    ).build()
+                )
+            } catch (error: Exception) {
+                uiScope.launch {
+                    snackbarHostState.showSnackbar("Suppression impossible : ${error.message ?: "erreur"}")
+                }
+            }
+        }
+    }
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
         if (!msg.isNullOrBlank()) {
@@ -365,6 +425,8 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onAddToQueue = viewModel.playbackController::addToQueue,
                                             onAddToPlaylistClick = { trackForPlaylistDialog = it },
                                             onEditArtwork = { trackForArtworkEditor = it },
+                                            onDeleteTrack = requestDeleteTrack,
+                                            onEditMetadata = requestMetadataEdit,
                                             onCreatePlaylist = viewModel::createPlaylist,
                                             onDeletePlaylist = viewModel::deletePlaylist,
                                             onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
@@ -407,6 +469,8 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onAddToQueue = viewModel.playbackController::addToQueue,
                                             onAddToPlaylistClick = { trackForPlaylistDialog = it },
                                             onEditArtwork = { trackForArtworkEditor = it },
+                                            onDeleteTrack = requestDeleteTrack,
+                                            onEditMetadata = requestMetadataEdit,
                                             onCreatePlaylist = viewModel::createPlaylist,
                                             onDeletePlaylist = viewModel::deletePlaylist,
                                             onRemoveFromPlaylist = viewModel::removeTrackFromPlaylist,
@@ -516,6 +580,12 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                 onOpenShare = { overlay = OverlayDestination.Share(null) },
                                 onEditArtwork = { trackForArtworkEditor = it },
                                 onAddToPlaylist = { trackForPlaylistDialog = it },
+                                onFindInLibrary = {
+                                    overlay = OverlayDestination.None
+                                    selectedTab = MainTab.LIBRARY
+                                    librarySubTab = 0
+                                    libraryDrillDown = LibraryDrillDown.None
+                                },
                                 onJumpToQueueIndex = viewModel.playbackController::playTrackAtQueueIndex,
                                 onRemoveFromQueue = viewModel.playbackController::removeFromQueue
                             )

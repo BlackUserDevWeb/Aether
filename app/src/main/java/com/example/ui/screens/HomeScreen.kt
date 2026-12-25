@@ -61,6 +61,7 @@ import com.example.core.model.LibrarySortOption
 import com.example.core.model.FolderGroup
 import com.example.core.model.Playlist
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.preferences.GlassIntensity
 import com.example.ui.components.TrackRowItem
 import kotlinx.coroutines.flow.Flow
@@ -102,6 +103,8 @@ fun HomeScreen(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit = {},
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit = { _, _ -> },
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
@@ -373,7 +376,9 @@ fun HomeScreen(
                             onPlayNext = { onPlayNext(track) },
                             onAddToQueue = { onAddToQueue(track) },
                             onAddToPlaylist = { onAddToPlaylistClick(track) },
-                            onEditArtwork = { onEditArtwork(track) }
+                            onEditArtwork = { onEditArtwork(track) },
+                            onDeleteTrack = { onDeleteTrack(track) },
+                            onEditMetadata = onEditMetadata
                         )
                     }
                 }
@@ -404,6 +409,8 @@ fun HomeScreen(
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylistClick = onAddToPlaylistClick,
                 onEditArtwork = onEditArtwork,
+                onDeleteTrack = onDeleteTrack,
+                onEditMetadata = onEditMetadata,
                 onCreatePlaylist = onCreatePlaylist,
                 onDeletePlaylist = onDeletePlaylist,
                 onRemoveFromPlaylist = onRemoveFromPlaylist,

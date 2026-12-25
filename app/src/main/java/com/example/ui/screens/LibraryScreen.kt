@@ -3,12 +3,15 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -46,6 +50,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,6 +71,7 @@ import com.example.core.model.FolderGroup
 import com.example.core.model.LibrarySortOption
 import com.example.core.model.Playlist
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.preferences.GlassIntensity
 import com.example.ui.components.AetherArtworkImage
 import com.example.ui.components.CreatePlaylistDialog
@@ -77,6 +85,7 @@ import com.example.ui.theme.OffWhiteText
 import com.example.ui.theme.SoftGrayText
 import java.io.File
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 sealed interface LibraryDrillDown {
     data object None : LibraryDrillDown
@@ -112,6 +121,8 @@ fun LibraryScreen(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit = {},
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit = { _, _ -> },
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
@@ -155,6 +166,8 @@ fun LibraryScreen(
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
                     onEditArtwork = onEditArtwork,
+                    onDeleteTrack = onDeleteTrack,
+                    onEditMetadata = onEditMetadata,
                     onDeletePlaylist = {
                         onDeletePlaylist(it)
                         onDrillDownChange(LibraryDrillDown.None)
@@ -266,7 +279,9 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onEditArtwork = onEditArtwork
+                    onEditArtwork = onEditArtwork,
+                    onDeleteTrack = onDeleteTrack,
+                    onEditMetadata = onEditMetadata
                 )
 
                 1 -> {
@@ -432,7 +447,9 @@ fun LibraryScreen(
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
-                    onEditArtwork = onEditArtwork
+                    onEditArtwork = onEditArtwork,
+                    onDeleteTrack = onDeleteTrack,
+                    onEditMetadata = onEditMetadata
                 )
 
                 5 -> {
@@ -506,57 +523,117 @@ private fun TrackListSection(
     onPlayNext: (Track) -> Unit,
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
-    onEditArtwork: (Track) -> Unit
+    onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit,
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit
 ) {
     val palette = LocalAetherPalette.current
     if (tracks.isEmpty()) {
         EmptyLibraryNotice(emptyText, GlassIntensity.BALANCED)
         return
     }
-    LazyColumn(
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = { onPlayTracks(tracks, 0) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primaryAccent,
-                        contentColor = ObsidianBlack
-                    ),
-                    modifier = Modifier.weight(1f)
+
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val currentIndex = tracks.indexOfFirst { it.id == currentTrackId }
+    LaunchedEffect(currentTrackId, tracks) {
+        if (currentIndex >= 0) listState.animateScrollToItem(currentIndex + 1)
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val railHeight = maxHeight * 0.72f
+        val scrollFraction = if (tracks.size <= 1) 0f else {
+            ((listState.firstVisibleItemIndex - 1).coerceAtLeast(0).toFloat() /
+                (tracks.size - 1).toFloat()).coerceIn(0f, 1f)
+        }
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 12.dp, end = 34.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Tout lire")
-                }
-                OutlinedButton(
-                    onClick = { onPlayTracks(tracks.shuffled(), 0) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Aléatoire")
+                    Button(
+                        onClick = { onPlayTracks(tracks, 0) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.primaryAccent,
+                            contentColor = ObsidianBlack
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Tout lire")
+                    }
+                    OutlinedButton(
+                        onClick = { onPlayTracks(tracks.shuffled(), 0) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Aléatoire")
+                    }
                 }
             }
+            itemsIndexed(tracks, key = { _, t -> t.id }) { idx, track ->
+                TrackRowItem(
+                    track = track,
+                    isCurrent = track.id == currentTrackId,
+                    isPlaying = isPlaying,
+                    onClick = { onPlayTracks(tracks, idx) },
+                    onToggleFavorite = { onToggleFavorite(track) },
+                    onPlayNext = { onPlayNext(track) },
+                    onAddToQueue = { onAddToQueue(track) },
+                    onAddToPlaylist = { onAddToPlaylistClick(track) },
+                    onEditArtwork = { onEditArtwork(track) },
+                    onDeleteTrack = { onDeleteTrack(track) },
+                    onEditMetadata = onEditMetadata
+                )
+            }
         }
-        itemsIndexed(tracks, key = { _, t -> t.id }) { idx, track ->
-            TrackRowItem(
-                track = track,
-                isCurrent = track.id == currentTrackId,
-                isPlaying = isPlaying,
-                onClick = { onPlayTracks(tracks, idx) },
-                onToggleFavorite = { onToggleFavorite(track) },
-                onPlayNext = { onPlayNext(track) },
-                onAddToQueue = { onAddToQueue(track) },
-                onAddToPlaylist = { onAddToPlaylistClick(track) },
-                onEditArtwork = { onEditArtwork(track) }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 4.dp)
+                .width(26.dp)
+                .height(railHeight)
+                .pointerInput(tracks.size, railHeight) {
+                    fun scrollTo(y: Float) {
+                        val fraction = (y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        val target = 1 + (fraction * (tracks.size - 1)).toInt()
+                        scope.launch { listState.scrollToItem(target.coerceIn(1, tracks.size)) }
+                    }
+                    detectVerticalDragGestures(
+                        onDragStart = { scrollTo(it.y) },
+                        onVerticalDrag = { change, _ ->
+                            change.consume()
+                            scrollTo(change.position.y)
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(SoftGrayText.copy(alpha = 0.35f))
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = railHeight * scrollFraction)
+                    .size(width = 12.dp, height = 28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(palette.primaryAccent)
             )
         }
     }
@@ -578,6 +655,8 @@ private fun LibraryDrillDownView(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit,
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit
 ) {
@@ -680,7 +759,9 @@ private fun LibraryDrillDownView(
                                 onPlayNext = { onPlayNext(track) },
                                 onAddToQueue = { onAddToQueue(track) },
                                 onAddToPlaylist = { onAddToPlaylistClick(track) },
-                                onEditArtwork = { onEditArtwork(track) }
+                                onEditArtwork = { onEditArtwork(track) },
+                                onDeleteTrack = { onDeleteTrack(track) },
+                                onEditMetadata = onEditMetadata
                             )
                         }
                         if (drillDown is LibraryDrillDown.PlaylistDetail) {

@@ -111,6 +111,17 @@ class MusicLibraryRepository(
         trackDao.setFavorite(trackId, isFavorite)
     }
 
+    suspend fun updateTrackMetadata(
+        trackId: Long,
+        title: String,
+        artist: String,
+        album: String,
+        year: Int,
+        trackNumber: Int
+    ) {
+        trackDao.updateMetadata(trackId, title, artist, album, year, trackNumber)
+    }
+
     suspend fun createPlaylist(name: String): Long {
         return playlistDao.createPlaylist(PlaylistEntity(name = name.trim()))
     }
