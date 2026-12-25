@@ -358,8 +358,8 @@ class AetherViewModel(application: Application) : AndroidViewModel(application) 
                         title = metadata.title.trim().ifBlank { track.title },
                         artist = metadata.artist.trim().ifBlank { track.artist },
                         album = metadata.album.trim().ifBlank { track.album },
-                        year = metadata.year.toIntOrNull() ?: 0,
-                        trackNumber = metadata.trackNumber.toIntOrNull() ?: 0
+                        year = metadata.year.toIntOrNull() ?: track.year,
+                        trackNumber = metadata.trackNumber.toIntOrNull() ?: track.trackNumber
                     )
                     if (playbackState.value.currentTrack?.id == track.id) {
                         playbackController.refreshDynamicColors()
