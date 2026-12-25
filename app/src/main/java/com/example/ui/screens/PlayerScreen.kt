@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -110,6 +111,7 @@ fun PlayerScreen(
     onOpenShare: () -> Unit,
     onEditArtwork: (Track) -> Unit,
     onAddToPlaylist: (Track) -> Unit,
+    onFindInLibrary: () -> Unit,
     onJumpToQueueIndex: (Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -246,6 +248,16 @@ fun PlayerScreen(
                             onClick = {
                                 topMenuExpanded = false
                                 onEditArtwork(track)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Retrouver dans la bibliothèque", color = OffWhiteText) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.LibraryMusic, contentDescription = null, tint = SoftGrayText)
+                            },
+                            onClick = {
+                                topMenuExpanded = false
+                                onFindInLibrary()
                             }
                         )
                         DropdownMenuItem(
