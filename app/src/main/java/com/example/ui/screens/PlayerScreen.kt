@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -516,7 +518,14 @@ fun PlayerScreen(
                     color = OffWhiteText
                 )
                 Spacer(modifier = Modifier.height(12.dp))
+                val queueListState = rememberLazyListState()
+                LaunchedEffect(showQueueSheet, playbackState.currentQueueIndex, playbackState.queue.size) {
+                    if (showQueueSheet && playbackState.currentQueueIndex >= 0) {
+                        queueListState.animateScrollToItem(playbackState.currentQueueIndex)
+                    }
+                }
                 LazyColumn(
+                    state = queueListState,
                     contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.height(380.dp)
