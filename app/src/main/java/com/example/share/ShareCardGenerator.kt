@@ -93,7 +93,7 @@ object ShareCardGenerator {
 
         // Glass card container
         val cardMarginX = 84f
-        val cardMarginY = if (format == ShareCardFormat.STORY) 240f else 84f
+        val cardMarginY = 84f
         val cardRect = RectF(
             cardMarginX,
             cardMarginY,
@@ -119,9 +119,9 @@ object ShareCardGenerator {
 
         // Visuel carré : grande pochette, titre et artiste uniquement.
         val coverBitmap = loadCoverBitmap(context, track.artworkPath)
-        val coverSize = 620f
+        val coverSize = 520f
         val coverLeft = (width - coverSize) / 2f
-        val coverTop = cardRect.top + 92f
+        val coverTop = cardRect.top + 72f
         val coverRect = RectF(coverLeft, coverTop, coverLeft + coverSize, coverTop + coverSize)
         drawRoundedBitmap(canvas, coverBitmap, coverRect, 34f)
         coverBitmap.recycle()
@@ -143,7 +143,7 @@ object ShareCardGenerator {
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setMaxLines(2)
             .build()
-        val titleTop = coverRect.bottom + 48f
+        val titleTop = coverRect.bottom + 42f
         canvas.save()
         canvas.translate(contentLeft, titleTop)
         titleLayout.draw(canvas)
