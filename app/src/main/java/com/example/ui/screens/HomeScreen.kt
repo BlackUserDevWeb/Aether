@@ -102,6 +102,7 @@ fun HomeScreen(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
+    onDeleteTrack: (Track) -> Unit = {},
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
@@ -373,7 +374,8 @@ fun HomeScreen(
                             onPlayNext = { onPlayNext(track) },
                             onAddToQueue = { onAddToQueue(track) },
                             onAddToPlaylist = { onAddToPlaylistClick(track) },
-                            onEditArtwork = { onEditArtwork(track) }
+                            onEditArtwork = { onEditArtwork(track) },
+                            onDeleteTrack = { onDeleteTrack(track) }
                         )
                     }
                 }
@@ -404,6 +406,7 @@ fun HomeScreen(
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylistClick = onAddToPlaylistClick,
                 onEditArtwork = onEditArtwork,
+                onDeleteTrack = onDeleteTrack,
                 onCreatePlaylist = onCreatePlaylist,
                 onDeletePlaylist = onDeletePlaylist,
                 onRemoveFromPlaylist = onRemoveFromPlaylist,
