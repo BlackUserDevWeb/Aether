@@ -336,7 +336,12 @@ fun LyricsScreen(
                     }
 
                     is LyricsSyncState.Unavailable -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(ObsidianBlack.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
                             LiquidGlassSurface(glassIntensity = glassIntensity, modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier.padding(22.dp),
