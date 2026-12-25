@@ -9,6 +9,8 @@ import com.example.core.model.TrackMetadataEdit
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.TagOptionSingleton
@@ -76,12 +78,15 @@ object AudioMetadataWriter {
                 throw writeError
             }
 
-            MediaScannerConnection.scanFile(
-                context,
-                arrayOf(track.filePath),
-                arrayOf(track.mimeType),
-                null
-            )
+            suspendCancellableCoroutine<Unit> { continuation ->
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(track.filePath),
+                    arrayOf(track.mimeType)
+                ) { _, _ ->
+                    if (continuation.isActive) continuation.resume(Unit)
+                }
+            }
             Result.success(Unit)
         } catch (error: Exception) {
             Result.failure(error)
