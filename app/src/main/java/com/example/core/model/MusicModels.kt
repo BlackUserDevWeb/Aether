@@ -38,6 +38,15 @@ data class Track(
     val isAvailable: Boolean = true
 )
 
+data class TrackMetadataEdit(
+    val title: String,
+    val artist: String,
+    val album: String,
+    val genre: String,
+    val year: String,
+    val trackNumber: String
+)
+
 data class Album(
     val albumId: Long,
     val name: String,
