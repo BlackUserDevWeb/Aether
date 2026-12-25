@@ -222,6 +222,40 @@ fun AetherRootApp(viewModel: AetherViewModel) {
 
     val snackbarHostState = remember { SnackbarHostState() }
     val uiScope = rememberCoroutineScope()
+    val deleteTrackLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            viewModel.scanLibrary()
+        }
+    }
+    val requestDeleteTrack: (Track) -> Unit = { track ->
+        val trackUri = android.net.Uri.parse(track.contentUri)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val request = android.provider.MediaStore.createDeleteRequest(
+                context.contentResolver,
+                listOf(trackUri)
+            )
+            deleteTrackLauncher.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(request.intentSender).build()
+            )
+        } else {
+            try {
+                val deleted = context.contentResolver.delete(trackUri, null, null)
+                if (deleted > 0) viewModel.scanLibrary()
+            } catch (recoverable: android.app.RecoverableSecurityException) {
+                deleteTrackLauncher.launch(
+                    androidx.activity.result.IntentSenderRequest.Builder(
+                        recoverable.userAction.actionIntent.intentSender
+                    ).build()
+                )
+            } catch (error: Exception) {
+                uiScope.launch {
+                    snackbarHostState.showSnackbar("Suppression impossible : ${error.message ?: "erreur"}")
+                }
+            }
+        }
+    }
     LaunchedEffect(statusMessage) {
         val msg = statusMessage
         if (!msg.isNullOrBlank()) {
