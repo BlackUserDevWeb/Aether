@@ -516,6 +516,12 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                 onOpenShare = { overlay = OverlayDestination.Share(null) },
                                 onEditArtwork = { trackForArtworkEditor = it },
                                 onAddToPlaylist = { trackForPlaylistDialog = it },
+                                onFindInLibrary = {
+                                    overlay = OverlayDestination.None
+                                    selectedTab = MainTab.LIBRARY
+                                    librarySubTab = 0
+                                    libraryDrillDown = LibraryDrillDown.None
+                                },
                                 onJumpToQueueIndex = viewModel.playbackController::playTrackAtQueueIndex,
                                 onRemoveFromQueue = viewModel.playbackController::removeFromQueue
                             )
