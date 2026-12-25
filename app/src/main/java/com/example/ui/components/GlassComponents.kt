@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -87,6 +89,7 @@ import com.example.R
 import com.example.core.model.ArtworkSource
 import com.example.core.model.Playlist
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.preferences.GlassIntensity
 import com.example.ui.theme.AnthraciteElevated
 import com.example.ui.theme.AnthraciteSurface
@@ -437,11 +440,13 @@ fun TrackRowItem(
     onAddToPlaylist: () -> Unit,
     onEditArtwork: () -> Unit,
     onDeleteTrack: () -> Unit = {},
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAetherPalette.current
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var showMetadataEditor by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier
@@ -568,6 +573,16 @@ fun TrackRowItem(
                     }
                 )
                 DropdownMenuItem(
+                    text = { Text("Modifier les métadonnées", color = OffWhiteText) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Settings, contentDescription = null, tint = palette.primaryAccent)
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        showMetadataEditor = true
+                    }
+                )
+                DropdownMenuItem(
                     text = { Text("Modifier la pochette", color = OffWhiteText) },
                     leadingIcon = {
                         Icon(Icons.Rounded.Image, contentDescription = null, tint = palette.primaryAccent)
@@ -579,6 +594,17 @@ fun TrackRowItem(
                 )
             }
         }
+    }
+
+    if (showMetadataEditor) {
+        TrackMetadataEditorDialog(
+            track = track,
+            onDismiss = { showMetadataEditor = false },
+            onSave = { metadata ->
+                showMetadataEditor = false
+                onEditMetadata(track, metadata)
+            }
+        )
     }
 
     if (showDeleteConfirmation) {
@@ -603,6 +629,60 @@ fun TrackRowItem(
             }
         )
     }
+}
+
+@Composable
+private fun TrackMetadataEditorDialog(
+    track: Track,
+    onDismiss: () -> Unit,
+    onSave: (TrackMetadataEdit) -> Unit
+) {
+    var title by remember(track.id) { mutableStateOf(track.title) }
+    var artist by remember(track.id) { mutableStateOf(track.artist) }
+    var album by remember(track.id) { mutableStateOf(track.album) }
+    var genre by remember(track.id) { mutableStateOf("") }
+    var year by remember(track.id) { mutableStateOf(track.year.takeIf { it > 0 }?.toString().orEmpty()) }
+    var trackNumber by remember(track.id) { mutableStateOf(track.trackNumber.takeIf { it > 0 }?.toString().orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Métadonnées audio") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(title, { title = it }, label = { Text("Titre") }, singleLine = true)
+                OutlinedTextField(artist, { artist = it }, label = { Text("Artiste") }, singleLine = true)
+                OutlinedTextField(album, { album = it }, label = { Text("Album") }, singleLine = true)
+                OutlinedTextField(genre, { genre = it }, label = { Text("Genre") }, singleLine = true)
+                OutlinedTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = { Text("Année") }, singleLine = true)
+                OutlinedTextField(trackNumber, { trackNumber = it.filter(Char::isDigit).take(3) }, label = { Text("Numéro de piste") }, singleLine = true)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank() && artist.isNotBlank(),
+                onClick = {
+                    onSave(
+                        TrackMetadataEdit(
+                            title = title,
+                            artist = artist,
+                            album = album,
+                            genre = genre,
+                            year = year,
+                            trackNumber = trackNumber
+                        )
+                    )
+                }
+            ) {
+                Text("Enregistrer")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler") }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
