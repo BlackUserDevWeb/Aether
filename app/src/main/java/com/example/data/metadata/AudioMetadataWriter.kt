@@ -77,9 +77,7 @@ object AudioMetadataWriter {
         value: String
     ) {
         val cleanValue = value.trim()
-        if (cleanValue.isEmpty()) {
-            tag.deleteField(field)
-        } else {
+        if (cleanValue.isNotEmpty()) {
             tag.setField(field, cleanValue)
         }
     }
