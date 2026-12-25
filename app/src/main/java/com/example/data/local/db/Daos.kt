@@ -74,6 +74,16 @@ interface TrackDao {
     @Query("UPDATE tracks SET isFavorite = :isFavorite WHERE id = :trackId")
     suspend fun setFavorite(trackId: Long, isFavorite: Boolean)
 
+    @Query("UPDATE tracks SET title = :title, artist = :artist, album = :album, year = :year, trackNumber = :trackNumber WHERE id = :trackId")
+    suspend fun updateMetadata(
+        trackId: Long,
+        title: String,
+        artist: String,
+        album: String,
+        year: Int,
+        trackNumber: Int
+    )
+
     @Query("UPDATE tracks SET artworkPath = :path, artworkUri = :uri, artworkSource = :source WHERE id = :trackId")
     suspend fun updateArtwork(trackId: Long, path: String?, uri: String?, source: String)
 
