@@ -69,6 +69,7 @@ class PlaybackController(
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
     private val trackCache = mutableMapOf<Long, Track>()
+    private var originalQueue: List<Track> = emptyList()
 
     init {
         scope.launch {
@@ -121,6 +122,7 @@ class PlaybackController(
         if (tracks.isEmpty()) return
         val controller = mediaController ?: return
         tracks.forEach { trackCache[it.id] = it }
+        originalQueue = tracks.toList()
         val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
         controller.setMediaItems(tracks.map { it.toMediaItem() }, safeIndex, 0L)
         controller.prepare()
@@ -145,6 +147,7 @@ class PlaybackController(
         }
         val insertIndex = (controller.currentMediaItemIndex + 1).coerceAtMost(controller.mediaItemCount)
         controller.addMediaItem(insertIndex, track.toMediaItem())
+        originalQueue = originalQueue.toMutableList().apply { add(insertIndex.coerceAtMost(size), track) }
         syncQueueFromController()
     }
 
@@ -156,13 +159,16 @@ class PlaybackController(
             return
         }
         controller.addMediaItem(track.toMediaItem())
+        originalQueue = originalQueue + track
         syncQueueFromController()
     }
 
     fun removeFromQueue(index: Int) {
         val controller = mediaController ?: return
         if (index in 0 until controller.mediaItemCount && index != controller.currentMediaItemIndex) {
+            val removedId = controller.getMediaItemAt(index).mediaId.toLongOrNull()
             controller.removeMediaItem(index)
+            if (removedId != null) originalQueue = originalQueue.filterNot { it.id == removedId }
             syncQueueFromController()
         }
     }
@@ -212,8 +218,29 @@ class PlaybackController(
     fun toggleShuffle() {
         val controller = mediaController ?: return
         val next = !controller.shuffleModeEnabled
-        controller.shuffleModeEnabled = next
+        val currentIndex = controller.currentMediaItemIndex
+        val currentPosition = controller.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = controller.isPlaying
+        val currentItems = (0 until controller.mediaItemCount).mapNotNull { index ->
+            controller.getMediaItemAt(index).mediaId.toLongOrNull()?.let { trackCache[it] }
+        }
+        if (currentItems.isNotEmpty() && currentIndex in currentItems.indices) {
+            val current = currentItems[currentIndex]
+            val previous = currentItems.take(currentIndex)
+            val upcoming = if (next) {
+                currentItems.drop(currentIndex + 1).shuffled()
+            } else {
+                val playedIds = (previous + current).map { it.id }.toSet()
+                originalQueue.filter { it.id !in playedIds }
+            }
+            val reordered = previous + current + upcoming
+            controller.setMediaItems(reordered.map { it.toMediaItem() }, currentIndex, currentPosition)
+            controller.prepare()
+            if (wasPlaying) controller.play()
+        }
+        controller.shuffleModeEnabled = false
         _state.update { it.copy(shuffleEnabled = next) }
+        syncFullState()
         scope.launch { preferencesRepository.setShuffleEnabled(next) }
     }
 
