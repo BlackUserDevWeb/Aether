@@ -33,8 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class ShareCardFormat(val label: String, val width: Int, val height: Int) {
-    SQUARE("Carré (1:1)", 1080, 1080),
-    STORY("Story (9:16)", 1080, 1920)
+    SQUARE("Carré (1:1)", 1080, 1080)
 }
 
 object ShareCardGenerator {
@@ -118,117 +117,47 @@ object ShareCardGenerator {
         val contentLeft = cardRect.left + innerPad
         val contentWidth = (cardRect.width() - innerPad * 2).toInt()
 
-        // Cover art
+        // Visuel carré : grande pochette, titre et artiste uniquement.
         val coverBitmap = loadCoverBitmap(context, track.artworkPath)
-        val coverSize = if (format == ShareCardFormat.STORY) 420f else 240f
-        val coverTop = cardRect.top + innerPad
-        val coverRect = RectF(
-            contentLeft,
-            coverTop,
-            contentLeft + coverSize,
-            coverTop + coverSize
-        )
-        drawRoundedBitmap(canvas, coverBitmap, coverRect, 28f)
+        val coverSize = 620f
+        val coverLeft = (width - coverSize) / 2f
+        val coverTop = cardRect.top + 92f
+        val coverRect = RectF(coverLeft, coverTop, coverLeft + coverSize, coverTop + coverSize)
+        drawRoundedBitmap(canvas, coverBitmap, coverRect, 34f)
         coverBitmap.recycle()
 
-        // Title & Artist
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFF2F5F9.toInt()
-            textSize = if (format == ShareCardFormat.STORY) 48f else 40f
+            textSize = 48f
             typeface = Typeface.create(displayTypeface, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
         }
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.accent.toArgb()
-            textSize = if (format == ShareCardFormat.STORY) 34f else 28f
+            textSize = 34f
             typeface = Typeface.create(bodyTypeface, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
         }
+        val titleLayout = StaticLayout.Builder
+            .obtain(track.title, 0, track.title.length, titlePaint, contentWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(2)
+            .build()
+        val titleTop = coverRect.bottom + 48f
+        canvas.save()
+        canvas.translate(contentLeft, titleTop)
+        titleLayout.draw(canvas)
+        canvas.restore()
 
-        val hasQuote = !quoteText.isNullOrBlank()
-        if (format == ShareCardFormat.SQUARE) {
-            val textLeft = coverRect.right + 40f
-            val textWidth = (cardRect.right - innerPad - textLeft).toInt().coerceAtLeast(100)
-            val titleLayout = StaticLayout.Builder
-                .obtain(track.title, 0, track.title.length, titlePaint, textWidth)
-                .setMaxLines(2)
-                .build()
-            canvas.save()
-            canvas.translate(textLeft, coverRect.top + 28f)
-            titleLayout.draw(canvas)
-            canvas.restore()
-
-            val artistLayout = StaticLayout.Builder
-                .obtain(track.artist, 0, track.artist.length, artistPaint, textWidth)
-                .setMaxLines(2)
-                .build()
-            canvas.save()
-            canvas.translate(textLeft, coverRect.top + 28f + titleLayout.height + 16f)
-            artistLayout.draw(canvas)
-            canvas.restore()
-
-            val quoteTop = coverRect.bottom + 56f
-            if (hasQuote) {
-                drawQuoteBlock(
-                    canvas = canvas,
-                    quote = quoteText!!,
-                    left = contentLeft,
-                    top = quoteTop,
-                    width = contentWidth,
-                    textSize = 44f,
-                    typeface = displayTypeface
-                )
-            } else {
-                drawAlbumMeta(
-                    canvas = canvas,
-                    album = track.album,
-                    left = contentLeft,
-                    top = quoteTop + 40f,
-                    width = contentWidth,
-                    typeface = bodyTypeface
-                )
-            }
-        } else {
-            val metaTop = coverRect.bottom + 48f
-            val titleLayout = StaticLayout.Builder
-                .obtain(track.title, 0, track.title.length, titlePaint, contentWidth)
-                .setMaxLines(2)
-                .build()
-            canvas.save()
-            canvas.translate(contentLeft, metaTop)
-            titleLayout.draw(canvas)
-            canvas.restore()
-
-            val artistTop = metaTop + titleLayout.height + 16f
-            val artistLayout = StaticLayout.Builder
-                .obtain(track.artist, 0, track.artist.length, artistPaint, contentWidth)
-                .setMaxLines(1)
-                .build()
-            canvas.save()
-            canvas.translate(contentLeft, artistTop)
-            artistLayout.draw(canvas)
-            canvas.restore()
-
-            val quoteTop = artistTop + artistLayout.height + 64f
-            if (hasQuote) {
-                drawQuoteBlock(
-                    canvas = canvas,
-                    quote = quoteText!!,
-                    left = contentLeft,
-                    top = quoteTop,
-                    width = contentWidth,
-                    textSize = 48f,
-                    typeface = displayTypeface
-                )
-            } else {
-                drawAlbumMeta(
-                    canvas = canvas,
-                    album = track.album,
-                    left = contentLeft,
-                    top = quoteTop + 32f,
-                    width = contentWidth,
-                    typeface = bodyTypeface
-                )
-            }
-        }
+        val artistLayout = StaticLayout.Builder
+            .obtain(track.artist, 0, track.artist.length, artistPaint, contentWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(1)
+            .build()
+        canvas.save()
+        canvas.translate(contentLeft, titleTop + titleLayout.height + 18f)
+        artistLayout.draw(canvas)
+        canvas.restore()
 
         // Discreet app wordmark (no player controls)
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -238,7 +167,7 @@ object ShareCardGenerator {
             typeface = Typeface.create(displayTypeface, Typeface.BOLD)
         }
         canvas.drawText(
-            "AETHER",
+            "AETHER MUSIC",
             contentLeft,
             cardRect.bottom - innerPad,
             brandPaint
