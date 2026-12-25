@@ -157,7 +157,12 @@ class PlaybackController(
         }
         val insertIndex = (controller.currentMediaItemIndex + 1).coerceAtMost(controller.mediaItemCount)
         controller.addMediaItem(insertIndex, track.toMediaItem())
-        originalQueue = originalQueue.toMutableList().apply { add(insertIndex.coerceAtMost(size), track) }
+        val currentId = controller.currentMediaItem?.mediaId?.toLongOrNull()
+        val originalInsertIndex = originalQueue.indexOfFirst { it.id == currentId }
+            .let { if (it >= 0) it + 1 else originalQueue.size }
+        originalQueue = originalQueue.toMutableList().apply {
+            add(originalInsertIndex.coerceIn(0, size), track)
+        }
         syncQueueFromController()
     }
 
@@ -178,7 +183,12 @@ class PlaybackController(
         if (index in 0 until controller.mediaItemCount && index != controller.currentMediaItemIndex) {
             val removedId = controller.getMediaItemAt(index).mediaId.toLongOrNull()
             controller.removeMediaItem(index)
-            if (removedId != null) originalQueue = originalQueue.filterNot { it.id == removedId }
+            if (removedId != null) {
+                val originalIndex = originalQueue.indexOfFirst { it.id == removedId }
+                if (originalIndex >= 0) {
+                    originalQueue = originalQueue.toMutableList().apply { removeAt(originalIndex) }
+                }
+            }
             syncQueueFromController()
         }
     }
