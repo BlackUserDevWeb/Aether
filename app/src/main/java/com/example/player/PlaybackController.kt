@@ -112,6 +112,7 @@ class PlaybackController(
             trackCache[id] ?: libraryRepository.getTrackById(id)
         }.filter { it.isAvailable }
         if (tracks.isEmpty()) return
+        originalQueue = tracks.toList()
         val startIndex = tracks.indexOfFirst { it.id == prefs.lastTrackId }.coerceAtLeast(0)
         val controller = mediaController ?: return
         controller.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, prefs.lastPositionMs)
