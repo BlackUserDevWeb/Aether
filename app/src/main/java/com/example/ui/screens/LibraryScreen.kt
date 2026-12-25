@@ -70,6 +70,7 @@ import com.example.core.model.FolderGroup
 import com.example.core.model.LibrarySortOption
 import com.example.core.model.Playlist
 import com.example.core.model.Track
+import com.example.core.model.TrackMetadataEdit
 import com.example.data.preferences.GlassIntensity
 import com.example.ui.components.AetherArtworkImage
 import com.example.ui.components.CreatePlaylistDialog
@@ -120,6 +121,7 @@ fun LibraryScreen(
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
     onDeleteTrack: (Track) -> Unit = {},
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit = { _, _ -> },
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit,
@@ -164,6 +166,7 @@ fun LibraryScreen(
                     onAddToPlaylistClick = onAddToPlaylistClick,
                     onEditArtwork = onEditArtwork,
                     onDeleteTrack = onDeleteTrack,
+                    onEditMetadata = onEditMetadata,
                     onDeletePlaylist = {
                         onDeletePlaylist(it)
                         onDrillDownChange(LibraryDrillDown.None)
@@ -276,7 +279,8 @@ fun LibraryScreen(
                     onAddToQueue = onAddToQueue,
                     onAddToPlaylistClick = onAddToPlaylistClick,
                     onEditArtwork = onEditArtwork,
-                    onDeleteTrack = onDeleteTrack
+                    onDeleteTrack = onDeleteTrack,
+                    onEditMetadata = onEditMetadata
                 )
 
                 1 -> {
@@ -518,7 +522,8 @@ private fun TrackListSection(
     onAddToQueue: (Track) -> Unit,
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
-    onDeleteTrack: (Track) -> Unit
+    onDeleteTrack: (Track) -> Unit,
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit
 ) {
     val palette = LocalAetherPalette.current
     if (tracks.isEmpty()) {
@@ -585,7 +590,8 @@ private fun TrackListSection(
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylistClick(track) },
                     onEditArtwork = { onEditArtwork(track) },
-                    onDeleteTrack = { onDeleteTrack(track) }
+                    onDeleteTrack = { onDeleteTrack(track) },
+                    onEditMetadata = onEditMetadata
                 )
             }
         }
@@ -648,6 +654,7 @@ private fun LibraryDrillDownView(
     onAddToPlaylistClick: (Track) -> Unit,
     onEditArtwork: (Track) -> Unit,
     onDeleteTrack: (Track) -> Unit,
+    onEditMetadata: (Track, TrackMetadataEdit) -> Unit,
     onDeletePlaylist: (Long) -> Unit,
     onRemoveFromPlaylist: (Long, Long) -> Unit
 ) {
@@ -751,7 +758,8 @@ private fun LibraryDrillDownView(
                                 onAddToQueue = { onAddToQueue(track) },
                                 onAddToPlaylist = { onAddToPlaylistClick(track) },
                                 onEditArtwork = { onEditArtwork(track) },
-                                onDeleteTrack = { onDeleteTrack(track) }
+                                onDeleteTrack = { onDeleteTrack(track) },
+                                onEditMetadata = onEditMetadata
                             )
                         }
                         if (drillDown is LibraryDrillDown.PlaylistDetail) {
