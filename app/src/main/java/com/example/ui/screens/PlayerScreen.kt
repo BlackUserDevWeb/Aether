@@ -221,6 +221,17 @@ fun PlayerScreen(
                     )
                 }
 
+                IconButton(
+                    onClick = onFindInLibrary,
+                    modifier = Modifier.minimumInteractiveComponentSize().testTag("player_find_in_library_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LibraryMusic,
+                        contentDescription = "Retrouver dans la bibliothèque",
+                        tint = OffWhiteText
+                    )
+                }
+
                 Box {
                     IconButton(
                         onClick = { topMenuExpanded = true },
