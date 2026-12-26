@@ -601,8 +601,8 @@ private fun TrackListSection(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 4.dp)
-                .width(26.dp)
+                .padding(end = 3.dp)
+                .width(32.dp)
                 .height(railHeight)
                 .pointerInput(tracks.size, railHeight) {
                     fun scrollTo(y: Float) {
@@ -622,7 +622,7 @@ private fun TrackListSection(
         ) {
             Box(
                 modifier = Modifier
-                    .width(3.dp)
+                    .width(4.dp)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(4.dp))
                     .background(SoftGrayText.copy(alpha = 0.35f))
@@ -631,7 +631,7 @@ private fun TrackListSection(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = railHeight * scrollFraction)
-                    .size(width = 12.dp, height = 28.dp)
+                    .size(width = 18.dp, height = 36.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(palette.primaryAccent)
             )
