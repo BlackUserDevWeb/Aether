@@ -33,7 +33,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 enum class ShareCardFormat(val label: String, val width: Int, val height: Int) {
-    SQUARE("Carré (1:1)", 1080, 1080)
+    SQUARE("Simple carré (1:1)", 1080, 1080),
+    LYRICS("Avec paroles (4:5)", 1080, 1350)
 }
 
 object ShareCardGenerator {
@@ -117,24 +118,24 @@ object ShareCardGenerator {
         val contentLeft = cardRect.left + innerPad
         val contentWidth = (cardRect.width() - innerPad * 2).toInt()
 
-        // Visuel carré : grande pochette, titre et artiste uniquement.
         val coverBitmap = loadCoverBitmap(context, track.artworkPath)
-        val coverSize = 520f
+        val isLyrics = format == ShareCardFormat.LYRICS
+        val coverSize = if (isLyrics) 340f else 520f
         val coverLeft = (width - coverSize) / 2f
-        val coverTop = cardRect.top + 72f
+        val coverTop = cardRect.top + if (isLyrics) 62f else 72f
         val coverRect = RectF(coverLeft, coverTop, coverLeft + coverSize, coverTop + coverSize)
-        drawRoundedBitmap(canvas, coverBitmap, coverRect, 34f)
+        drawRoundedBitmap(canvas, coverBitmap, coverRect, 30f)
         coverBitmap.recycle()
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFF2F5F9.toInt()
-            textSize = 48f
+            textSize = if (isLyrics) 44f else 48f
             typeface = Typeface.create(displayTypeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colors.accent.toArgb()
-            textSize = 34f
+            textSize = if (isLyrics) 32f else 34f
             typeface = Typeface.create(bodyTypeface, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
         }
@@ -143,7 +144,7 @@ object ShareCardGenerator {
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setMaxLines(2)
             .build()
-        val titleTop = coverRect.bottom + 42f
+        val titleTop = coverRect.bottom + if (isLyrics) 30f else 42f
         canvas.save()
         canvas.translate(contentLeft, titleTop)
         titleLayout.draw(canvas)
@@ -154,10 +155,32 @@ object ShareCardGenerator {
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setMaxLines(1)
             .build()
+        val artistTop = titleTop + titleLayout.height + 16f
         canvas.save()
-        canvas.translate(contentLeft, titleTop + titleLayout.height + 18f)
+        canvas.translate(contentLeft, artistTop)
         artistLayout.draw(canvas)
         canvas.restore()
+
+        if (isLyrics) {
+            val cleanQuote = quoteText.orEmpty()
+                .replace(Regex("\\([^)]*\\)"), "")
+                .lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .take(4)
+                .joinToString("\n")
+            if (cleanQuote.isNotBlank()) {
+                drawQuoteBlock(
+                    canvas = canvas,
+                    quote = cleanQuote,
+                    left = contentLeft,
+                    top = artistTop + artistLayout.height + 36f,
+                    width = contentWidth,
+                    textSize = 32f,
+                    typeface = bodyTypeface
+                )
+            }
+        }
 
         // Discreet app wordmark (no player controls)
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -195,7 +218,7 @@ object ShareCardGenerator {
             .obtain(formatted, 0, formatted.length, quotePaint, width)
             .setLineSpacing(10f, 1.08f)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setMaxLines(7)
+            .setMaxLines(4)
             .build()
         canvas.save()
         canvas.translate(left, top)

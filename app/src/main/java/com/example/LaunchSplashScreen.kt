@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +50,23 @@ fun LaunchSplashScreen() {
             contentDescription = "Aether Music",
             modifier = Modifier.size(176.dp)
         )
+
+        Column(
+            modifier = Modifier.align(Alignment.Center).padding(top = 210.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CircularProgressIndicator(
+                color = ElectricCyan,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(28.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Analyse de votre bibliothèque musicale…",
+                color = OffWhiteText.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
 
         Text(
             text = "Développé par Pascal_Dev",

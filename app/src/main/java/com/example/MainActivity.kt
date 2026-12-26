@@ -215,6 +215,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
     }
 
     var selectedTab by remember { mutableStateOf(MainTab.HOME) }
+    var previousTab by remember { mutableStateOf(MainTab.HOME) }
     var librarySubTab by remember { mutableIntStateOf(0) }
     var libraryDrillDown by remember { mutableStateOf<LibraryDrillDown>(LibraryDrillDown.None) }
     var overlay by remember { mutableStateOf<OverlayDestination>(OverlayDestination.None) }
@@ -295,7 +296,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
         secondaryAccent = GlacierBlue,
         tertiaryAccent = SubtleViolet
     ) {
-        if (showLaunchSplash) {
+        if (showLaunchSplash || (isScanning && allTracks.isEmpty())) {
             LaunchSplashScreen()
         } else when (onboardingDone) {
             null -> {
@@ -361,6 +362,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                         isStatsOpen = overlay is OverlayDestination.Stats,
                                         glassIntensity = preferences.glassIntensity,
                                         onSelectTab = { tab ->
+                                            if (tab == MainTab.SETTINGS && selectedTab != MainTab.SETTINGS) previousTab = selectedTab
                                             selectedTab = tab
                                             overlay = OverlayDestination.None
                                         },
@@ -413,6 +415,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onSearchQueryChange = viewModel::updateSearchQuery,
                                             onSortOptionChange = viewModel::updateSortOption,
                                             onOpenSettings = {
+                                                previousTab = selectedTab
                                                 selectedTab = MainTab.SETTINGS
                                                 overlay = OverlayDestination.None
                                             },
@@ -497,6 +500,7 @@ fun AetherRootApp(viewModel: AetherViewModel) {
                                             onClearArtworkCache = viewModel::clearRemoteArtworkCache,
                                             onClearLyricsCache = viewModel::clearLyricsCache,
                                             onRescanLibrary = viewModel::scanLibrary,
+                                            onBack = { selectedTab = previousTab },
                                             bottomPadding = bottomContentPadding
                                         )
                                     }
